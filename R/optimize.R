@@ -22,6 +22,11 @@
 #' @param extra_cols Additional column names to index when present.
 #' @param verbose  Logical; report indices created and R-trees rebuilt.
 #' @returns The `gpkg` path, invisibly.
+#' @examples
+#' \dontrun{
+#' # Index and optimize a written subset for fast re-querying
+#' optimize_gpkg("subset.gpkg", verbose = TRUE)
+#' }
 #' @importFrom DBI dbConnect dbDisconnect dbListTables dbListFields dbExecute dbGetQuery
 #' @export
 optimize_gpkg <- function(gpkg, extra_cols = character(), verbose = FALSE) {

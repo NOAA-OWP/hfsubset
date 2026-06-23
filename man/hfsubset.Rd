@@ -67,3 +67,19 @@ Given a HydroFabric store and an origin identifier (by \code{flowpath_id},
 by an external \code{comid}, or by an \code{hl_reference} tag), build an upstream
 subgraph and return/write filtered layers.
 }
+\examples{
+\dontrun{
+# Subset upstream of a USGS gage from a local GeoPackage, returning layers
+sub <- hfsubset("conus_nextgen.gpkg", gage = "09112500")
+
+# Subset by origin COMID and write an optimized GeoPackage
+hfsubset(
+  "conus_nextgen.gpkg",
+  comid = 101,
+  outfile = "subset.gpkg"
+)
+
+# Subset by point (lon/lat) from a hive-partitioned GeoParquet store
+hfsubset("path/to/parquet_store", xy = c(-105.1, 40.1), crs = 5070)
+}
+}

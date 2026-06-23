@@ -19,3 +19,13 @@ A mapview object (if any layers + mapview available) or NULL (invisibly).
 \description{
 View layers with mapview (robust to NULLs/mixed lists)
 }
+\examples{
+\dontrun{
+# View the layers returned by a subset
+sub <- hfsubset("conus_nextgen.gpkg", gage = "09112500")
+hfview(sub)
+
+# Or view a GeoPackage directly
+hfview("subset.gpkg")
+}
+}

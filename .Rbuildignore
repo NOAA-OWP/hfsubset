@@ -13,3 +13,4 @@ outputs.zip
 ^\.github$
 ^_pkgdown\.yml$
 ^pkgdown_site$
+^\.lintr$

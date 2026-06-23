@@ -4,6 +4,15 @@
 #' @param quiet Logical; if TRUE, suppress messages when mapview isn't installed or no layers found.
 #' @param drop_empty Logical; if TRUE, drop sf layers with zero rows. Default TRUE.
 #' @return A mapview object (if any layers + mapview available) or NULL (invisibly).
+#' @examples
+#' \dontrun{
+#' # View the layers returned by a subset
+#' sub <- hfsubset("conus_nextgen.gpkg", gage = "09112500")
+#' hfview(sub)
+#'
+#' # Or view a GeoPackage directly
+#' hfview("subset.gpkg")
+#' }
 #' @export
 
 hfview <- function(x, quiet = FALSE, drop_empty = TRUE) {

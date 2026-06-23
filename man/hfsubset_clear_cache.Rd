@@ -14,3 +14,9 @@ Number of cached entries removed, invisibly.
 so repeated subsets over the same fabric are fast. Call this to free that
 memory or to force a rebuild after the underlying source changes.
 }
+\examples{
+\dontrun{
+# After a batch of subsets, free the cached per-VPU graphs
+hfsubset_clear_cache()
+}
+}

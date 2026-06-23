@@ -37,8 +37,8 @@ store_get_layer.ogr_store <- function(store, layer, ...) {
 #' @keywords internal
 store_layer_cols.ogr_store <- function(store, layer, ...) {
   row <- sf::st_read(store$src,
-                     query = sprintf('SELECT * FROM "%s" LIMIT 0', layer),
-                     quiet = TRUE)
+    query = sprintf('SELECT * FROM "%s" LIMIT 0', layer),
+    quiet = TRUE)
   names(row)
 }
 

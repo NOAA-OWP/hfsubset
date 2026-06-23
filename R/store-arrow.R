@@ -12,11 +12,13 @@ store_has_layer.arrow_store <- function(store, layer, ...) {
   require_pkg("arrow")
 
   p <- file.path(store$src, layer)
-  ok <- try({
-    ds <- arrow::open_dataset(p, ...)
-    invisible(ds$schema$names)
-    TRUE
-  }, silent = TRUE)
+  ok <- try(
+    {
+      ds <- arrow::open_dataset(p, ...)
+      invisible(ds$schema$names)
+      TRUE
+    },
+    silent = TRUE)
   isTRUE(ok)
 }
 

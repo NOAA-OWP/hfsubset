@@ -39,10 +39,12 @@ lynker_spatial_store <- function(version, domain, kind, ..., conn = hfutils::duc
 store_has_layer.lynker_spatial_store <- function(store, layer, ...) {
   p <- paste(store$src, layer, "vpuid=01", "part-0.parquet", sep = "/")
 
-  ok <- try({
-    hfutils::tbl_http(p, conn = store$conn, read_func = "read_parquet")
-    TRUE
-  }, silent = TRUE)
+  ok <- try(
+    {
+      hfutils::tbl_http(p, conn = store$conn, read_func = "read_parquet")
+      TRUE
+    },
+    silent = TRUE)
 
   isTRUE(ok)
 }

@@ -139,6 +139,21 @@ st_exists_legacy <- function(gpkg, layer) st_exists(gpkg, layer, "gpkg")
 #'   GeoPackage via [optimize_gpkg()]. Default `TRUE`.
 #'
 #' @return A named list of tibbles/sf if `outfile` is missing; invisibly the list after writing otherwise.
+#' @examples
+#' \dontrun{
+#' # Subset upstream of a USGS gage from a local GeoPackage, returning layers
+#' sub <- hfsubset("conus_nextgen.gpkg", gage = "09112500")
+#'
+#' # Subset by origin COMID and write an optimized GeoPackage
+#' hfsubset(
+#'   "conus_nextgen.gpkg",
+#'   comid = 101,
+#'   outfile = "subset.gpkg"
+#' )
+#'
+#' # Subset by point (lon/lat) from a hive-partitioned GeoParquet store
+#' hfsubset("path/to/parquet_store", xy = c(-105.1, 40.1), crs = 5070)
+#' }
 #' @importFrom igraph V graph_from_data_frame subcomponent as_ids
 #' @importFrom dplyr filter select distinct left_join mutate pull collect rename bind_rows everything if_any any_of
 #' @importFrom tidyr drop_na
@@ -148,36 +163,36 @@ st_exists_legacy <- function(gpkg, layer) st_exists(gpkg, layer, "gpkg")
 #' @importFrom sf write_sf st_layers
 #' @export
 hfsubset <- function(
-  src,
-  id,
-  comid,
-  hl_reference,
-  gage,
-  xy,
-  outfile = NULL,
-  lyrs = c(
-    "flowpaths",
-    "flowlines",
-    "divides",
-    "nexus",
-    "network",
-    "hydrolocations",
-    "pois",
-    "flowpath-attributes",
-    "divide-attributes"
-  ),
-  crs = NULL,
-  verbose = FALSE,
-  check = FALSE,
-  cache = TRUE,
-  optimize = TRUE
-) {
+    src,
+    id,
+    comid,
+    hl_reference,
+    gage,
+    xy,
+    outfile = NULL,
+    lyrs = c(
+      "flowpaths",
+      "flowlines",
+      "divides",
+      "nexus",
+      "network",
+      "hydrolocations",
+      "pois",
+      "flowpath-attributes",
+      "divide-attributes"
+    ),
+    crs = NULL,
+    verbose = FALSE,
+    check = FALSE,
+    cache = TRUE,
+    optimize = TRUE
+    ) {
   # Infer store if not provided
   store <- .infer_store(src)
   cli::cli_alert_info("Inferred store type: {class(store)[1]}")
 
   supplied <- c(!missing(id), !missing(comid), !missing(hl_reference),
-                !missing(gage), !missing(xy))
+    !missing(gage), !missing(xy))
 
   if (sum(supplied) != 1) {
     cli::cli_abort(c(
@@ -226,7 +241,7 @@ hfsubset <- function(
   }
 
   sel_cols <- c("flowpath_id", "flowpath_toid", "flowline_id", "flowline_toid",
-                if (has_vpuid) "vpuid")
+    if (has_vpuid) "vpuid")
 
   origin_row <- origin_row |>
     dplyr::select(dplyr::any_of(sel_cols)) |>
@@ -249,7 +264,7 @@ hfsubset <- function(
   # reference-fabric flowpath) edges, NOT fp->nex->fp topology, because the nexus
   # table is not exhaustive and would fragment the graph.
   vpu_sub <- store_upstream_ids(store, origin_fp_id, origin_vpu, has_vpuid,
-                                cache = cache)
+    cache = cache)
 
   # id sets for layer filtering -- guard columns that a given schema may lack.
   .vals <- function(nm) if (nm %in% names(vpu_sub)) unique(na.omit(vpu_sub[[nm]])) else integer(0)

@@ -36,3 +36,9 @@ freshly built (optimal) before anything copies it downstream.
 the new indices and the R-tree statistics are current.
 }
 }
+\examples{
+\dontrun{
+# Index and optimize a written subset for fast re-querying
+optimize_gpkg("subset.gpkg", verbose = TRUE)
+}
+}

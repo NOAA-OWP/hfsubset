@@ -18,6 +18,11 @@
 #' memory or to force a rebuild after the underlying source changes.
 #'
 #' @returns Number of cached entries removed, invisibly.
+#' @examples
+#' \dontrun{
+#' # After a batch of subsets, free the cached per-VPU graphs
+#' hfsubset_clear_cache()
+#' }
 #' @export
 hfsubset_clear_cache <- function() {
   n <- length(ls(.graph_cache))

@@ -61,7 +61,7 @@ store_upstream_ids.ogr_store <- function(store, origin_fp_id, vpu, has_vpuid, ca
   if (has_flowline) {
     try(DBI::dbExecute(con,
       'CREATE INDEX IF NOT EXISTS "idx_network_flowline_toid" ON "network"("flowline_toid")'),
-      silent = TRUE)
+    silent = TRUE)
     sql <- sprintf('
       WITH RECURSIVE up(fid) AS (
         SELECT "flowline_id" FROM "network" WHERE "flowpath_id" = :origin %s
@@ -74,7 +74,7 @@ store_upstream_ids.ogr_store <- function(store, origin_fp_id, vpu, has_vpuid, ca
   } else {
     try(DBI::dbExecute(con,
       'CREATE INDEX IF NOT EXISTS "idx_network_flowpath_toid" ON "network"("flowpath_toid")'),
-      silent = TRUE)
+    silent = TRUE)
     sql <- sprintf('
       WITH RECURSIVE up(fid) AS (
         SELECT "flowpath_id" FROM "network" WHERE "flowpath_id" = :origin %s
@@ -138,7 +138,7 @@ store_upstream_ids.default <- function(store, origin_fp_id, vpu, has_vpuid, cach
   if (has_flowline) {
     # Outlet flowline of the origin flowpath: the one whose toid leaves the fp.
     origin_fp_rows <- unique(vpu_ids[vpu_ids$flowpath_id == origin_fp_id,
-                                     c("flowline_id", "flowline_toid")])
+      c("flowline_id", "flowline_toid")])
     if (nrow(origin_fp_rows) == 0) {
       cli::cli_abort(c("!" = "Origin flowpath {.code {origin_fp_id}} has no flowlines in the network."))
     }
