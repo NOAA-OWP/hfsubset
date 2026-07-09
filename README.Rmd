@@ -11,7 +11,7 @@ knitr::opts_chunk$set(
   fig.path = "man/figures/README-",
   out.width = "100%"
 )
-base_dir <-  '/Users/mikejohnson/hydrofabric'
+base_dir <- "path/to/hydrofabric"   # directory of local hydrofabric GeoPackages
 ```
 
 # hfsubset
@@ -44,7 +44,7 @@ This convention allows `hfsubset` to resolve references across multiple hydrolog
 
 ## Usage
 
-```{r, warning=FALSE}
+```{r, eval = FALSE, warning=FALSE}
 library(hfsubset)
 library(mapview)
 
@@ -54,24 +54,27 @@ lobstr::tree(x, max_depth = 1)
 hfview(x)
 ```
 
-```{r, warning=FALSE}
+```{r, eval = FALSE, warning=FALSE}
 y <- hfsubset(src =  glue::glue('{base_dir}/v3.0/refactored_fabric.gpkg'),
-              hl_reference = "nwis-07187000") 
+              hl_reference = "nwis-07187000")
 lobstr::tree(y, max_depth = 1)
 hfview(y)
 ```
 
-```{r, warning=FALSE}
+```{r, eval = FALSE, warning=FALSE}
 z <- hfsubset(src =  glue::glue('{base_dir}/CONUS/v2.2/nextgen/v2.2_conus.gpkg'),
               hl_reference = "nwis-07187000")
 lobstr::tree(z, max_depth = 1)
 hfview(z)
 ```
 
-```{r, warning=FALSE}
-# hfutils::lynker_spatial_auth()
-# hfsubset(src = "ls://3.0/superconus/reference",
-#          hl_reference = "nwis-07187000",
-#          lyrs = c("network", "flowpaths", "divides")) |>
-#   lobstr::tree(max_depth = 1)
+Or pull a subset directly from the public Lynker Spatial store — no local file
+needed:
+
+```{r, eval = FALSE, warning=FALSE}
+hfutils::lynker_spatial_auth()
+hfsubset(src = "ls://3.0/superconus/reference",
+         hl_reference = "nwis-07187000",
+         lyrs = c("network", "flowpaths", "divides")) |>
+  lobstr::tree(max_depth = 1)
 ```

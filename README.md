@@ -56,66 +56,31 @@ library(mapview)
 
 x <- hfsubset(src =  glue::glue('{base_dir}/v3.0/reference_fabric.gpkg'),
               hl_reference = "nwis-07187000")
-#> ℹ Inferred store type: ogr_store
-#> ℹ Origin flowpath: 7590701 (VPU: 11)
 lobstr::tree(x, max_depth = 1)
-#> <list>
-#> ├─flowpaths: S3<sf/tbl_df/tbl/data.frame>...
-#> ├─divides: S3<sf/tbl_df/tbl/data.frame>...
-#> ├─network: S3<tbl_df/tbl/data.frame>...
-#> ├─hydrolocations: S3<sf/tbl_df/tbl/data.frame>...
-#> └─pois: S3<sf/tbl_df/tbl/data.frame>...
 hfview(x)
-#> Google Chrome was not found. Try setting the `CHROMOTE_CHROME` environment variable to the executable of a Chromium-based browser, such as Google Chrome, Chromium or Brave.
 ```
 
-<img src="man/figures/README-unnamed-chunk-2-1.png" width="100%" />
-
 ``` r
-
-
 y <- hfsubset(src =  glue::glue('{base_dir}/v3.0/refactored_fabric.gpkg'),
-              hl_reference = "nwis-07187000") 
-#> ℹ Inferred store type: ogr_store
-#> ℹ Origin flowpath: 7590701 (VPU: 11)
+              hl_reference = "nwis-07187000")
 lobstr::tree(y, max_depth = 1)
-#> <list>
-#> ├─flowpaths: S3<sf/tbl_df/tbl/data.frame>...
-#> ├─divides: S3<sf/tbl_df/tbl/data.frame>...
-#> ├─network: S3<tbl_df/tbl/data.frame>...
-#> ├─hydrolocations: S3<sf/tbl_df/tbl/data.frame>...
-#> └─pois: S3<sf/tbl_df/tbl/data.frame>...
 hfview(y)
 ```
 
-<img src="man/figures/README-unnamed-chunk-2-2.png" width="100%" />
-
 ``` r
-
 z <- hfsubset(src =  glue::glue('{base_dir}/CONUS/v2.2/nextgen/v2.2_conus.gpkg'),
               hl_reference = "nwis-07187000")
-#> ℹ Inferred store type: ogr_store
-#> ℹ Origin flowpath: 7590701 (VPU: 11)
 lobstr::tree(z, max_depth = 1)
-#> <list>
-#> ├─flowpaths: S3<sf/tbl_df/tbl/data.frame>...
-#> ├─divides: S3<sf/tbl_df/tbl/data.frame>...
-#> ├─nexus: S3<sf/tbl_df/tbl/data.frame>...
-#> ├─network: S3<tbl_df/tbl/data.frame>...
-#> ├─hydrolocations: S3<tbl_df/tbl/data.frame>...
-#> ├─pois: S3<tbl_df/tbl/data.frame>...
-#> ├─flowpath-attributes: S3<tbl_df/tbl/data.frame>...
-#> └─divide-attributes: S3<tbl_df/tbl/data.frame>...
 hfview(z)
 ```
 
-<img src="man/figures/README-unnamed-chunk-2-3.png" width="100%" />
+Or pull a subset directly from the public Lynker Spatial store — no
+local file needed:
 
 ``` r
-
-# hfutils::lynker_spatial_auth()
-# hfsubset(src = "ls://3.0/superconus/reference",
-#          hl_reference = "nwis-07187000",
-#          lyrs = c("network", "flowpaths", "divides")) |>
-#   lobstr::tree(max_depth = 1)
+hfutils::lynker_spatial_auth()
+hfsubset(src = "ls://3.0/superconus/reference",
+         hl_reference = "nwis-07187000",
+         lyrs = c("network", "flowpaths", "divides")) |>
+  lobstr::tree(max_depth = 1)
 ```
