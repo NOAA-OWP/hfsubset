@@ -101,6 +101,20 @@ test_that("a written subset carries an index of its own scope", {
   expect_equal(.ids(run(out, id = "fp-2"), "flowpaths", "flowpath_id"), c("fp-1", "fp-2"))
 })
 
+test_that("subsetting never writes to the source", {
+  for (style in c("none", "nwe")) {
+    g <- .fabric(style)
+    before <- tools::md5sum(g)
+    Sys.chmod(g, "0444")
+    x <- run(g, id = "fp-3", outfile = withr::local_tempfile(fileext = ".gpkg"))
+    y <- run(g, id = "fp-3", index = FALSE)
+    Sys.chmod(g, "0644")
+    expect_equal(.ids(x, "flowpaths", "flowpath_id"), c("fp-1", "fp-2", "fp-3", "fp-5"))
+    expect_equal(.ids(y, "flowpaths", "flowpath_id"), c("fp-1", "fp-2", "fp-3", "fp-5"))
+    expect_identical(tools::md5sum(g), before, label = style)
+  }
+})
+
 test_that("a written subset is a copy of the source rows with its own index", {
   g <- .fabric("nwe")
   out <- withr::local_tempfile(fileext = ".gpkg")

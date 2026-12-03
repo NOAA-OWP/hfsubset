@@ -65,7 +65,8 @@ Gages and `hl_reference` values must match exactly. A reference id that
 spans several flowpaths subsets from the most downstream one.
 
 With a GeoPackage source, `outfile` is a straight copy of the selected
-rows, with the upstream index recomputed for the subset.
+rows, with the upstream index recomputed for the subset. The source is
+never modified.
 
 ## Usage
 

@@ -12,6 +12,8 @@
   the source, so `flowpath-attributes` is no longer renamed
   `flowpath_attributes` and no index columns are added to tables without them.
   Other sources still write through `hfutils::write_hydrofabric()`.
+* The source file is opened read-only. The network walk used to add an index
+  to it.
 * `gage` and `hl_reference` match the full reference: `nwis-0123456` no
   longer matches `nwis-01234567`.
 * `comid` reads `reference_id` (or `hf_id`). One that spans several flowpaths

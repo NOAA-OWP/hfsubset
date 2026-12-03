@@ -36,59 +36,58 @@ store_upstream_ids <- function(store, origin_fp_id, vpu, has_vpuid, cache = TRUE
 
 #' @keywords internal
 #
-# GPKG is SQLite: a recursive CTE walks `flowline_toid -> flowline_id` (or
-# `flowpath_toid -> flowpath_id` for the reference fabric) upstream from the
-# origin, then selects the matching id columns. This visits only the upstream
-# subgraph, so it scales with the *result* size rather than the VPU size, and
-# needs no in-R graph at all. The recursion joins on the *_toid column, so we
-# ensure an index on it first (idempotent; a no-op on read-only sources, where
-# the CTE still runs, just unindexed).
+# A recursive CTE walks toid -> id upstream from the origin (flowlines, or
+# flowpaths for the reference fabric), so cost follows the result size, not
+# the VPU. The source is opened read-only. If it has no index on the toid
+# column, the (id, toid) pairs are copied to an indexed temp table first.
 store_upstream_ids.ogr_store <- function(store, origin_fp_id, vpu, has_vpuid, cache = TRUE, ...) {
   require_pkg("RSQLite")
   cols <- store_layer_cols(store, "network")
   has_flowline <- all(c("flowline_id", "flowline_toid") %in% cols)
+  con <- .ogr_con(store)
 
-  con <- DBI::dbConnect(RSQLite::SQLite(), store$src)
-  on.exit(DBI::dbDisconnect(con), add = TRUE)
-
-  sel  <- intersect(
+  sel <- intersect(
     c("flowpath_id", "flowpath_toid", "poi_id", "divide_id", "flowline_id"),
     cols
   )
-  sel_sql     <- paste(sprintf('"%s"', sel), collapse = ", ")
+  sel_sql <- paste(sprintf('"%s"', sel), collapse = ", ")
   seed_filter <- if (has_vpuid && !is.na(vpu)) "AND vpuid = :vpu" else ""
+  id <- if (has_flowline) "flowline_id" else "flowpath_id"
+  toid <- if (has_flowline) "flowline_toid" else "flowpath_toid"
+  edges <- .toid_edges(con, id, toid)
 
-  if (has_flowline) {
-    try(DBI::dbExecute(con,
-      'CREATE INDEX IF NOT EXISTS "idx_network_flowline_toid" ON "network"("flowline_toid")'),
-    silent = TRUE)
-    sql <- sprintf('
-      WITH RECURSIVE up(fid) AS (
-        SELECT "flowline_id" FROM "network" WHERE "flowpath_id" = :origin %s
-        UNION
-        SELECT n."flowline_id" FROM "network" n
-          JOIN up ON n."flowline_toid" = up.fid
-      )
-      SELECT DISTINCT %s FROM "network" WHERE "flowline_id" IN (SELECT fid FROM up)',
-      seed_filter, sel_sql)
-  } else {
-    try(DBI::dbExecute(con,
-      'CREATE INDEX IF NOT EXISTS "idx_network_flowpath_toid" ON "network"("flowpath_toid")'),
-    silent = TRUE)
-    sql <- sprintf('
-      WITH RECURSIVE up(fid) AS (
-        SELECT "flowpath_id" FROM "network" WHERE "flowpath_id" = :origin %s
-        UNION
-        SELECT n."flowpath_id" FROM "network" n
-          JOIN up ON n."flowpath_toid" = up.fid
-      )
-      SELECT DISTINCT %s FROM "network" WHERE "flowpath_id" IN (SELECT fid FROM up)',
-      seed_filter, sel_sql)
-  }
+  sql <- sprintf('
+    WITH RECURSIVE up(fid) AS (
+      SELECT "%1$s" FROM "network" WHERE "flowpath_id" = :origin %2$s
+      UNION
+      SELECT e.id FROM %3$s e JOIN up ON e.toid = up.fid
+    )
+    SELECT DISTINCT %4$s FROM "network" WHERE "%1$s" IN (SELECT fid FROM up)',
+    id, seed_filter, edges, sel_sql)
 
   params <- list(origin = origin_fp_id)
   if (has_vpuid && !is.na(vpu)) params$vpu <- as.character(vpu)
   DBI::dbGetQuery(con, sql, params = params)
+}
+
+# Table to walk for network `id` -> `toid`: the network itself when its toid
+# column is indexed, else an indexed temp copy (built once per connection).
+.toid_edges <- function(con, id, toid) {
+  idx <- DBI::dbGetQuery(con, paste(
+    "SELECT ii.name FROM pragma_index_list('network') il,",
+    "pragma_index_info(il.name) ii WHERE ii.seqno = 0"))$name
+  if (toid %in% idx) {
+    return(sprintf('(SELECT "%s" AS id, "%s" AS toid FROM "network")', id, toid))
+  }
+  tmp <- paste0("temp.hfs_edges_", id)
+  have <- DBI::dbGetQuery(con, "SELECT name FROM temp.sqlite_master WHERE type = 'table'")$name
+  if (!paste0("hfs_edges_", id) %in% have) {
+    DBI::dbExecute(con, sprintf(
+      'CREATE TABLE %s AS SELECT DISTINCT "%s" AS id, "%s" AS toid FROM "network" WHERE "%s" IS NOT NULL',
+      tmp, id, toid, toid))
+    DBI::dbExecute(con, sprintf("CREATE INDEX %s_toid ON hfs_edges_%s(toid)", tmp, id))
+  }
+  tmp
 }
 
 
