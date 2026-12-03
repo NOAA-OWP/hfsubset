@@ -144,9 +144,19 @@
   if (!any(has)) {
     return(invisible())
   }
-  attrs <- lapply(out, function(x) if (inherits(x, "sf")) sf::st_drop_geometry(x) else x)
+  # Read the copied tables in row order, so the numbering doesn't depend on
+  # the order the read happened to return rows in.
+  keys <- c("flowpath_id", "flowpath_toid", "nexus_id", "nexus_toid",
+    "flowline_id", "flowline_toid")
+  attrs <- lapply(stats::setNames(names(out), names(out)), function(l) {
+    cols <- intersect(keys, store_layer_cols(store, l))
+    if (!length(cols)) return(NULL)
+    DBI::dbGetQuery(con, sprintf("SELECT %s FROM main.%s ORDER BY rowid",
+      paste(vapply(cols, .q, ""), collapse = ", "), .q(l)))
+  })
+  attrs <- Filter(Negate(is.null), attrs)
   stamped <- hfutils::hf_stamp_upstream_index(attrs)
-  for (l in names(out)[has]) {
+  for (l in intersect(names(out)[has], names(stamped))) {
     x <- stamped[[l]]
     key <- intersect(c("flowline_id", "flowpath_id"), names(x))
     # use the id that maps to one index value: flowline_id or flowpath_id
