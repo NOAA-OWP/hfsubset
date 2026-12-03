@@ -154,16 +154,19 @@ store_select.ogr_store <- function(store, layer, preds, cols = NULL, geometry = 
 
 #' Find what is upstream of an origin using the index
 #'
-#' Returns `NULL` if there is no index, or if it is stale (the flowpath range
+#' Returns `NULL` if there is no index, or if it is stale (a flowpath range
 #' doesn't hold `num_upstreams + 1` rows). The caller then walks the network.
 #'
-#' @param store   A store object.
-#' @param origin  List of candidate `fp` (flowpath) and `fl` (flowline) ids.
+#' @param store    A store object.
+#' @param origin   List of candidate `fp` (flowpath) and `fl` (flowline) ids.
 #'   If there are several, the most downstream one is used.
-#' @param verbose Logical.
+#' @param terminus `"feature"`: the origin and everything upstream of it.
+#'   `"outlet"`: everything draining to the point the origin drains to (its
+#'   nexus), so other tributaries joining there are included.
+#' @param verbose  Logical.
 #' @returns The id sets and ranges for the subset.
 #' @keywords internal
-subset_by_index <- function(store, origin, verbose = FALSE) {
+subset_by_index <- function(store, origin, terminus = "feature", verbose = FALSE) {
   fp_idx <- .has_index(store, "flowpaths")
   fl_idx <- .has_index(store, "flowlines") &&
     "flowline_id" %in% store_layer_cols(store, "flowlines")
@@ -171,12 +174,8 @@ subset_by_index <- function(store, origin, verbose = FALSE) {
     return(NULL)
   }
 
-  ctx <- list(fp_range = NULL, fl_preds = NULL, grain = NA_character_)
-  fp_cols <- c("flowpath_id", "flowpath_toid", "divide_id", "poi_id", "lake_id")
-  fl_cols <- c("flowline_id", "flowpath_id", "lake_id")
-
+  origin_fp <- NULL
   if (fp_idx && length(origin$fp)) {
-    # -- flowpath index ---------------------------------------------------------
     a <- store_select(store, "flowpaths", list(.p_in("flowpath_id", origin$fp)),
       cols = c("flowpath_id", "upstream_id", "num_upstreams"), geometry = FALSE
     )
@@ -190,81 +189,156 @@ subset_by_index <- function(store, origin, verbose = FALSE) {
         "Origin matches {length(unique(origin$fp))} flowpaths; using the most downstream, {.val {a$flowpath_id}}."
       )
     }
-    u <- a$upstream_id
-    k <- a$num_upstreams
-    fps <- store_select(store, "flowpaths", list(.p_range(u, u + k)),
-      cols = fp_cols, geometry = FALSE
-    )
-    if (nrow(fps) != k + 1L) {
-      cli::cli_alert_warning(c(
-        "The upstream index of {.val {a$flowpath_id}} names {k + 1} flowpaths but ",
-        "the range holds {nrow(fps)}; it is stale. Falling back to traversal."
-      ))
-      return(NULL)
-    }
-    ctx$origin_fp <- a$flowpath_id
-    ctx$fp_range <- c(u, u + k)
-
-    if (fl_idx) {
-      own <- store_select(store, "flowlines", list(.p_in("flowpath_id", a$flowpath_id)),
-        cols = c("flowline_id", "upstream_id", "num_upstreams"), geometry = FALSE
-      )
-      ctx$grain <- .flowline_grain(own, u, k)
-      ctx$fl_preds <- if (identical(ctx$grain, "flowpath")) {
-        # Select by flowpath, not range: older per-VPU files can have
-        # flowlines with a stale copy of the index.
-        list(.p_in("flowpath_id", fps$flowpath_id))
-      } else if (identical(ctx$grain, "flowline")) {
-        o <- own[which.max(own$num_upstreams), , drop = FALSE]
-        # Also take the flowlines of every upstream flowpath, so an
-        # unconnected flowline seam can't drop reaches.
-        list(
-          .p_range(o$upstream_id, o$upstream_id + o$num_upstreams),
-          .p_in("flowpath_id", fps$flowpath_id)
-        )
-      } else {
-        list(.p_in("flowpath_id", fps$flowpath_id))
-      }
-    } else {
-      ctx$fl_preds <- list(.p_in("flowpath_id", fps$flowpath_id))
-    }
-    fls <- if (store_has_layer(store, "flowlines")) {
-      store_select(store, "flowlines", ctx$fl_preds, cols = fl_cols, geometry = FALSE)
-    } else {
-      NULL
-    }
+    origin_fp <- a$flowpath_id
+    roots <- if (terminus == "outlet") outlet_roots(store, origin_fp) else origin_fp
+    parts <- lapply(roots, function(r) .index_from_flowpath(store, r, fl_idx))
   } else if (fl_idx && (length(origin$fl) || length(origin$fp))) {
-    # -- flowline index only (e.g. a flowline product with no flowpaths) ------
     own <- store_select(store, "flowlines",
       list(.p_in("flowline_id", origin$fl), .p_in("flowpath_id", origin$fp)),
-      cols = c("flowline_id", "upstream_id", "num_upstreams"), geometry = FALSE
+      cols = c("flowline_id", "flowline_toid", "upstream_id", "num_upstreams"),
+      geometry = FALSE
     )
     own <- own[!is.na(own$upstream_id) & !is.na(own$num_upstreams), , drop = FALSE]
     if (!nrow(own)) {
       return(NULL)
     }
     o <- own[which.max(own$num_upstreams), , drop = FALSE]
-    ctx$grain <- "flowline"
-    ctx$fl_preds <- list(.p_range(o$upstream_id, o$upstream_id + o$num_upstreams))
-    fls <- store_select(store, "flowlines", ctx$fl_preds, cols = fl_cols, geometry = FALSE)
-    if (nrow(fls) != o$num_upstreams + 1L) {
-      cli::cli_alert_warning(c(
-        "The upstream index of flowline {.val {o$flowline_id}} names ",
-        "{o$num_upstreams + 1} flowlines but the range holds {nrow(fls)}; it is ",
-        "stale. Falling back to traversal."
-      ))
-      return(NULL)
-    }
-    fps <- data.frame(flowpath_id = unique(stats::na.omit(fls$flowpath_id)))
-    if (store_has_layer(store, "flowpaths")) {
-      fps <- store_select(store, "flowpaths", list(.p_in("flowpath_id", fps$flowpath_id)),
-        cols = fp_cols, geometry = FALSE
+    roots <- o$flowline_id
+    if (terminus == "outlet" && !.is_outlet_id(o$flowline_toid)) {
+      sib <- store_select(store, "flowlines", list(.p_in("flowline_toid", o$flowline_toid)),
+        cols = "flowline_id", geometry = FALSE
       )
+      roots <- unique(c(roots, sib$flowline_id))
     }
+    parts <- lapply(roots, function(r) .index_from_flowline(store, r))
   } else {
     return(NULL)
   }
+  if (any(vapply(parts, is.null, logical(1)))) {
+    return(NULL)
+  }
+  ctx <- .merge_ctx(parts)
+  ctx$origin_fp <- origin_fp
+  if (verbose) {
+    cli::cli_alert_info(
+      "Upstream index: {length(ctx$fp_ids)} flowpath(s), {length(ctx$fl_ids)} flowline(s); flowline index on the {ctx$grain %||% 'unknown'} grain."
+    )
+  }
+  ctx
+}
 
+# A toid that means "no downstream feature".
+.is_outlet_id <- function(x) is.na(x) | as.character(x) %in% c("", "0")
+
+#' Flowpaths that drain to the same point as `fp`
+#'
+#' Every flowpath whose `flowpath_toid` equals `fp`'s, including `fp`. Used for
+#' `terminus = "outlet"`. A flowpath with no downstream returns itself.
+#'
+#' @param store A store object.
+#' @param fp    A flowpath id.
+#' @returns Character vector of flowpath ids.
+#' @keywords internal
+outlet_roots <- function(store, fp) {
+  layer <- if (store_has_layer(store, "flowpaths") &&
+    "flowpath_toid" %in% store_layer_cols(store, "flowpaths")) "flowpaths" else "network"
+  to <- store_select(store, layer, list(.p_in("flowpath_id", fp)),
+    cols = "flowpath_toid", geometry = FALSE
+  )$flowpath_toid
+  to <- unique(to[!.is_outlet_id(to)])
+  if (!length(to)) {
+    return(as.character(fp))
+  }
+  sib <- store_select(store, layer, list(.p_in("flowpath_toid", to)),
+    cols = "flowpath_id", geometry = FALSE
+  )$flowpath_id
+  unique(c(as.character(fp), as.character(stats::na.omit(sib))))
+}
+
+# Subset context for one flowpath and everything upstream of it, from the
+# index. NULL if its range is stale.
+.index_from_flowpath <- function(store, fp, fl_idx) {
+  fp_cols <- c("flowpath_id", "flowpath_toid", "divide_id", "poi_id", "lake_id")
+  fl_cols <- c("flowline_id", "flowpath_id", "lake_id")
+  a <- store_select(store, "flowpaths", list(.p_in("flowpath_id", fp)),
+    cols = c("flowpath_id", "upstream_id", "num_upstreams"), geometry = FALSE
+  )
+  a <- a[!is.na(a$upstream_id) & !is.na(a$num_upstreams), , drop = FALSE]
+  if (nrow(a) != 1L) {
+    return(NULL)
+  }
+  u <- a$upstream_id
+  k <- a$num_upstreams
+  fps <- store_select(store, "flowpaths", list(.p_range(u, u + k)),
+    cols = fp_cols, geometry = FALSE
+  )
+  if (nrow(fps) != k + 1L) {
+    cli::cli_alert_warning(c(
+      "The upstream index of {.val {fp}} names {k + 1} flowpaths but ",
+      "the range holds {nrow(fps)}; it is stale. Falling back to traversal."
+    ))
+    return(NULL)
+  }
+  ctx <- list(fp_range = list(c(u, u + k)), grain = NA_character_)
+  if (fl_idx) {
+    own <- store_select(store, "flowlines", list(.p_in("flowpath_id", fp)),
+      cols = c("flowline_id", "upstream_id", "num_upstreams"), geometry = FALSE
+    )
+    ctx$grain <- .flowline_grain(own, u, k)
+    ctx$fl_preds <- if (identical(ctx$grain, "flowline")) {
+      o <- own[which.max(own$num_upstreams), , drop = FALSE]
+      # Also take the flowlines of every upstream flowpath, so an
+      # unconnected flowline seam can't drop reaches.
+      list(
+        .p_range(o$upstream_id, o$upstream_id + o$num_upstreams),
+        .p_in("flowpath_id", fps$flowpath_id)
+      )
+    } else {
+      # A copied flowpath index: select by flowpath, since older per-VPU
+      # files can have flowlines with a stale copy.
+      list(.p_in("flowpath_id", fps$flowpath_id))
+    }
+  } else {
+    ctx$fl_preds <- list(.p_in("flowpath_id", fps$flowpath_id))
+  }
+  fls <- if (store_has_layer(store, "flowlines")) {
+    store_select(store, "flowlines", ctx$fl_preds, cols = fl_cols, geometry = FALSE)
+  }
+  .ctx_ids(ctx, fps, fls)
+}
+
+# Same, for a flowline in a fabric with only a flowline index.
+.index_from_flowline <- function(store, fl) {
+  fp_cols <- c("flowpath_id", "flowpath_toid", "divide_id", "poi_id", "lake_id")
+  fl_cols <- c("flowline_id", "flowpath_id", "lake_id")
+  o <- store_select(store, "flowlines", list(.p_in("flowline_id", fl)),
+    cols = c("flowline_id", "upstream_id", "num_upstreams"), geometry = FALSE
+  )
+  o <- o[!is.na(o$upstream_id) & !is.na(o$num_upstreams), , drop = FALSE]
+  if (nrow(o) != 1L) {
+    return(NULL)
+  }
+  ctx <- list(fp_range = NULL, grain = "flowline",
+    fl_preds = list(.p_range(o$upstream_id, o$upstream_id + o$num_upstreams)))
+  fls <- store_select(store, "flowlines", ctx$fl_preds, cols = fl_cols, geometry = FALSE)
+  if (nrow(fls) != o$num_upstreams + 1L) {
+    cli::cli_alert_warning(c(
+      "The upstream index of flowline {.val {fl}} names ",
+      "{o$num_upstreams + 1} flowlines but the range holds {nrow(fls)}; it is ",
+      "stale. Falling back to traversal."
+    ))
+    return(NULL)
+  }
+  fps <- data.frame(flowpath_id = unique(stats::na.omit(fls$flowpath_id)))
+  if (store_has_layer(store, "flowpaths")) {
+    fps <- store_select(store, "flowpaths", list(.p_in("flowpath_id", fps$flowpath_id)),
+      cols = fp_cols, geometry = FALSE
+    )
+  }
+  .ctx_ids(ctx, fps, fls)
+}
+
+.ctx_ids <- function(ctx, fps, fls) {
   .col <- function(df, nm) if (!is.null(df) && nm %in% names(df)) df[[nm]] else NULL
   ctx$fp_ids <- unique(stats::na.omit(.col(fps, "flowpath_id")))
   ctx$nex_ids <- unique(stats::na.omit(.col(fps, "flowpath_toid")))
@@ -272,12 +346,21 @@ subset_by_index <- function(store, origin, verbose = FALSE) {
   ctx$poi_ids <- unique(stats::na.omit(.col(fps, "poi_id")))
   ctx$fl_ids <- unique(stats::na.omit(.col(fls, "flowline_id")))
   ctx$lake_ids <- unique(stats::na.omit(c(.col(fps, "lake_id"), .col(fls, "lake_id"))))
-  if (verbose) {
-    cli::cli_alert_info(
-      "Upstream index: {length(ctx$fp_ids)} flowpath(s), {length(ctx$fl_ids)} flowline(s); flowline index on the {ctx$grain %||% 'unknown'} grain."
-    )
-  }
   ctx
+}
+
+# Union of several subset contexts (one per root).
+.merge_ctx <- function(parts) {
+  if (length(parts) == 1L) {
+    return(parts[[1]])
+  }
+  ids <- c("fp_ids", "nex_ids", "div_ids", "poi_ids", "fl_ids", "lake_ids")
+  out <- stats::setNames(lapply(ids, function(n) unique(unlist(lapply(parts, `[[`, n)))), ids)
+  out$fp_range <- unlist(lapply(parts, `[[`, "fp_range"), recursive = FALSE)
+  out$fl_preds <- unlist(lapply(parts, `[[`, "fl_preds"), recursive = FALSE)
+  g <- unique(vapply(parts, function(p) p$grain %||% NA_character_, character(1)))
+  out$grain <- if (length(g) == 1L) g else NA_character_
+  out
 }
 
 # Same output as subset_by_index(), from a network walk.
@@ -306,7 +389,9 @@ subset_by_index <- function(store, origin, verbose = FALSE) {
 layer_predicates <- function(layer, cols, ctx) {
   has <- function(x) x %in% cols
   ranged <- function() {
-    if (!is.null(ctx$fp_range) && has("upstream_id")) .p_range(ctx$fp_range[1], ctx$fp_range[2])
+    if (length(ctx$fp_range) && has("upstream_id")) {
+      lapply(ctx$fp_range, function(r) .p_range(r[1], r[2]))
+    }
   }
   by_fp <- function() if (has("flowpath_id")) .p_in("flowpath_id", ctx$fp_ids)
   by_fl <- function() if (has("flowline_id") && length(ctx$fl_ids)) .p_in("flowline_id", ctx$fl_ids)
@@ -314,12 +399,12 @@ layer_predicates <- function(layer, cols, ctx) {
   by_poi <- function() if (has("poi_id") && length(ctx$poi_ids)) .p_in("poi_id", ctx$poi_ids)
 
   out <- switch(layer,
-    flowpaths = list(ranged() %||% by_fp()),
+    flowpaths = ranged() %||% list(by_fp()),
     flowlines = if (!is.null(ctx$fl_preds)) ctx$fl_preds else list(by_fp(), by_fl()),
     nexus = list(if (has("nexus_id")) .p_in("nexus_id", ctx$nex_ids)),
-    divides = list(ranged() %||% by_div(), by_fp()),
+    divides = c(ranged() %||% list(by_div()), list(by_fp())),
     `divide-attributes` = list(by_div(), by_fp()),
-    pois = list(ranged() %||% by_poi(), by_fp()),
+    pois = c(ranged() %||% list(by_poi()), list(by_fp())),
     hydrolocations = ,
     events = list(by_fp(), by_poi()),
     network = list(by_fl(), by_fp()),

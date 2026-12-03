@@ -130,3 +130,44 @@ test_that("a written subset is a copy of the source rows with its own index", {
   expect_equal(max(fl$num_upstreams), nrow(fl) - 1) # flowline 32 is the outlet of all 8
   expect_false("upstream_id" %in% DBI::dbListFields(con, "hydrolocations")) # schema kept
 })
+
+test_that("terminus = 'outlet' takes every tributary of the origin's nexus", {
+  # fp-2 and fp-5 both drain to nex-3.
+  for (style in c("nwe", "owp", "none")) {
+    g <- .fabric(style)
+    for (ix in c(TRUE, FALSE)) {
+      lab <- paste(style, if (ix) "index" else "walk")
+      f <- run(g, id = "fp-2", index = ix)
+      o <- run(g, id = "fp-2", index = ix, terminus = "outlet")
+      expect_equal(.ids(f, "flowpaths", "flowpath_id"), c("fp-1", "fp-2"), label = lab)
+      expect_equal(.ids(o, "flowpaths", "flowpath_id"), c("fp-1", "fp-2", "fp-5"), label = lab)
+      expect_equal(.ids(o, "divides", "divide_id"), c("cat-1", "cat-2", "cat-5"), label = lab)
+      expect_equal(.ids(o, "nexus", "nexus_id"), c("nex-2", "nex-3"), label = lab)
+      expect_equal(.ids(o, "flowlines", "flowline_id"),
+        as.character(c(11, 12, 21, 22, 51, 52)), label = lab)
+    }
+  }
+})
+
+test_that("terminus = 'outlet' from a gage takes the whole confluence", {
+  g <- .fabric("nwe")
+  x <- run(g, gage = "012345678", terminus = "outlet") # the gage on fp-5
+  expect_equal(.ids(x, "flowpaths", "flowpath_id"), c("fp-1", "fp-2", "fp-5"))
+})
+
+test_that("terminus = 'outlet' at a terminal nexus is the same as 'feature'", {
+  g <- .fabric("nwe")
+  f <- run(g, id = "fp-4")
+  o <- run(g, id = "fp-4", terminus = "outlet")
+  expect_equal(.ids(o, "flowpaths", "flowpath_id"), .ids(f, "flowpaths", "flowpath_id"))
+})
+
+test_that("an outlet subset written to a file carries one index per tributary", {
+  g <- .fabric("nwe")
+  out <- withr::local_tempfile(fileext = ".gpkg")
+  run(g, id = "fp-2", terminus = "outlet", outfile = out)
+  fp <- sf::st_drop_geometry(sf::st_read(out, "flowpaths", quiet = TRUE))
+  expect_setequal(fp$flowpath_id, c("fp-1", "fp-2", "fp-5"))
+  # two outlets in the subset: fp-2 (with fp-1) and fp-5
+  expect_equal(sort(fp$num_upstreams), c(0L, 0L, 1L))
+})

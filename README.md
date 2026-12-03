@@ -61,6 +61,10 @@ Flowlines carry either a copy of the flowpath index (NWM v4) or their
 own (NWE); `hfsubset()` checks which. If the index is missing or stale
 it walks the network instead (`index = FALSE` forces this).
 
+`terminus = "outlet"` ends the subset at the point the origin drains to (its
+nexus) instead of at the origin itself, so every tributary joining there is
+included. Useful for a gage at a confluence.
+
 Gages and `hl_reference` values must match exactly. A reference id that
 spans several flowpaths subsets from the most downstream one.
 

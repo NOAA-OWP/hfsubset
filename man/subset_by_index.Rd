@@ -4,7 +4,7 @@
 \alias{subset_by_index}
 \title{Find what is upstream of an origin using the index}
 \usage{
-subset_by_index(store, origin, verbose = FALSE)
+subset_by_index(store, origin, terminus = "feature", verbose = FALSE)
 }
 \arguments{
 \item{store}{A store object.}
@@ -12,13 +12,17 @@ subset_by_index(store, origin, verbose = FALSE)
 \item{origin}{List of candidate \code{fp} (flowpath) and \code{fl} (flowline) ids.
 If there are several, the most downstream one is used.}
 
+\item{terminus}{\code{"feature"}: the origin and everything upstream of it.
+\code{"outlet"}: everything draining to the point the origin drains to (its
+nexus), so other tributaries joining there are included.}
+
 \item{verbose}{Logical.}
 }
 \value{
 The id sets and ranges for the subset.
 }
 \description{
-Returns \code{NULL} if there is no index, or if it is stale (the flowpath range
+Returns \code{NULL} if there is no index, or if it is stale (a flowpath range
 doesn't hold \code{num_upstreams + 1} rows). The caller then walks the network.
 }
 \keyword{internal}

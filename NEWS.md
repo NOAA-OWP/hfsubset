@@ -14,6 +14,10 @@
   Other sources still write through `hfutils::write_hydrofabric()`.
 * The source file is opened read-only. The network walk used to add an index
   to it.
+* New `terminus` argument. `"feature"` (default) subsets the requested
+  flowpath and everything upstream of it. `"outlet"` subsets everything that
+  drains to the point it drains to (its nexus, often a gage or POI), so the
+  other tributaries joining there are included.
 * `gage` and `hl_reference` match the full reference: `nwis-0123456` no
   longer matches `nwis-01234567`.
 * `comid` reads `reference_id` (or `hf_id`). One that spans several flowpaths

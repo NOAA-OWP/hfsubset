@@ -19,7 +19,8 @@ hfsubset(
   check = FALSE,
   cache = TRUE,
   optimize = TRUE,
-  index = TRUE
+  index = TRUE,
+  terminus = c("feature", "outlet")
 )
 }
 \arguments{
@@ -64,6 +65,11 @@ GeoPackage via \code{\link[=optimize_gpkg]{optimize_gpkg()}}. Default \code{TRUE
 \code{num_upstreams}) if the fabric has one. If it is missing or stale, walk
 the network instead. Default \code{TRUE}. See
 \code{vignette("upstream-index", package = "hydrofabric")}.}
+
+\item{terminus}{Where the subset ends. \code{"feature"} (default): the
+requested flowpath and everything upstream of it. \code{"outlet"}: everything
+draining to the point that flowpath drains to (its nexus, usually where a
+gage or POI sits), so other tributaries joining there are included.}
 }
 \value{
 A named list of tibbles/sf if \code{outfile} is missing; invisibly the list after writing otherwise.
