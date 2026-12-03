@@ -1,0 +1,102 @@
+## hfsubset() against the three ways a fabric carries (or lacks) the upstream
+## index. See helper-fabric.R for the network.
+
+run <- function(...) suppressMessages(hfsubset(...))
+
+expect_upstream_of_fp3 <- function(x) {
+  expect_equal(.ids(x, "flowpaths", "flowpath_id"), c("fp-1", "fp-2", "fp-3", "fp-5"))
+  expect_equal(.ids(x, "divides", "divide_id"), c("cat-1", "cat-2", "cat-3", "cat-5"))
+  expect_equal(.ids(x, "flowlines", "flowline_id"),
+    as.character(sort(c(11, 12, 21, 22, 31, 32, 51, 52))))
+  expect_equal(.ids(x, "network", "flowline_id"),
+    as.character(sort(c(11, 12, 21, 22, 31, 32, 51, 52))))
+  expect_equal(.ids(x, "nexus", "nexus_id"), c("nex-2", "nex-3", "nex-4"))
+  expect_equal(.ids(x, "pois", "poi_id"), c("1", "2"))
+  expect_equal(.ids(x, "hydrolocations", "poi_id"), c("1", "2"))
+  expect_equal(nrow(x[["flowpath-attributes"]]), 4L)
+  expect_equal(nrow(x[["flowline-attributes"]]), 8L)
+  expect_s3_class(x$flowpaths, "sf")
+  expect_equal(sf::st_crs(x$flowpaths)$epsg, 5070L)
+}
+
+test_that("NWE-style fabric (flowline-grain index) subsets across the VPU seam", {
+  g <- .fabric("nwe")
+  expect_upstream_of_fp3(run(g, id = "fp-3"))
+})
+
+test_that("OWP-style fabric (flowpath-grain copy, open flowline seam) subsets across the seam", {
+  g <- .fabric("owp")
+  expect_upstream_of_fp3(run(g, id = "fp-3"))
+})
+
+test_that("a fabric without an index falls back to traversal", {
+  g <- .fabric("none")
+  expect_upstream_of_fp3(run(g, id = "fp-3"))
+})
+
+test_that("index and traversal agree where the flowline network is connected", {
+  g <- .fabric("nwe")
+  for (o in paste0("fp-", 1:5)) {
+    a <- run(g, id = o)
+    b <- run(g, id = o, index = FALSE)
+    for (l in c("flowpaths", "flowlines", "divides", "nexus", "network")) {
+      key <- c(flowpaths = "flowpath_id", flowlines = "flowline_id",
+        divides = "divide_id", nexus = "nexus_id", network = "flowline_id")[[l]]
+      expect_equal(.ids(a, l, key), .ids(b, l, key), label = paste(o, l))
+    }
+  }
+})
+
+test_that("on the OWP-style fabric the index reaches what flowline traversal cannot", {
+  g <- .fabric("owp")
+  # The flowline seam 22 -> 31 is open, so a walk up the flowline graph stops
+  # at the VPU boundary; the flowpath-grain index does not.
+  walk <- run(g, id = "fp-4", index = FALSE)
+  idx  <- run(g, id = "fp-4")
+  expect_false("fp-1" %in% walk$flowpaths$flowpath_id)
+  expect_equal(.ids(idx, "flowpaths", "flowpath_id"), paste0("fp-", 1:5))
+})
+
+test_that("a gage resolves by exact hydrolocation reference, not by prefix", {
+  g <- .fabric("nwe")
+  x <- run(g, gage = "01234567")
+  expect_equal(.ids(x, "flowpaths", "flowpath_id"), c("fp-1", "fp-2", "fp-3", "fp-5"))
+  y <- run(g, gage = "012345678")
+  expect_equal(.ids(y, "flowpaths", "flowpath_id"), "fp-5")
+  z <- run(g, hl_reference = "huc12-1")
+  expect_equal(.ids(z, "flowpaths", "flowpath_id"), .ids(x, "flowpaths", "flowpath_id"))
+})
+
+test_that("a reference id spanning flowpaths subsets from the most downstream", {
+  for (style in c("nwe", "owp")) {
+    x <- run(.fabric(style), comid = 777)
+    expect_equal(.ids(x, "flowpaths", "flowpath_id"), paste0("fp-", 1:5), label = style)
+  }
+})
+
+test_that("a point resolves through its divide", {
+  g <- .fabric("nwe")
+  # cat-3 covers x in [3000, 4000] m (EPSG:5070)
+  x <- run(g, xy = c(3500, 500), crs = 5070)
+  expect_equal(.ids(x, "flowpaths", "flowpath_id"), c("fp-1", "fp-2", "fp-3", "fp-5"))
+})
+
+test_that("a stale index is detected and traversal takes over", {
+  g <- .fabric("nwe")
+  con <- DBI::dbConnect(RSQLite::SQLite(), g)
+  trg <- DBI::dbGetQuery(con, "SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name='flowpaths'")
+  for (t in trg$name) DBI::dbExecute(con, sprintf('DROP TRIGGER "%s"', t))
+  DBI::dbExecute(con, "UPDATE flowpaths SET num_upstreams = num_upstreams + 1 WHERE flowpath_id = 'fp-3'")
+  DBI::dbDisconnect(con)
+  expect_message(x <- hfsubset(g, id = "fp-3"), "stale")
+  expect_equal(.ids(x, "flowpaths", "flowpath_id"), c("fp-1", "fp-2", "fp-3", "fp-5"))
+})
+
+test_that("a written subset carries an index of its own scope", {
+  g <- .fabric("nwe")
+  out <- withr::local_tempfile(fileext = ".gpkg")
+  run(g, id = "fp-3", outfile = out)
+  fp <- sf::st_drop_geometry(sf::st_read(out, "flowpaths", quiet = TRUE))
+  expect_equal(max(fp$num_upstreams), 3L)
+  expect_equal(.ids(run(out, id = "fp-2"), "flowpaths", "flowpath_id"), c("fp-1", "fp-2"))
+})

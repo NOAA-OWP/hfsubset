@@ -10,7 +10,8 @@
   generics <- c(
     "store_has_layer", "store_get_layer", "store_layer_cols",
     "store_filter_layer", "store_filter_hl_reference",
-    "store_locate_point", "store_upstream_ids"
+    "store_locate_point", "store_upstream_ids", "store_select",
+    "store_layer_crs"
   )
   pat <- paste0("^(", paste(generics, collapse = "|"), ")\\.")
   for (fn in ls(ns, pattern = pat)) {

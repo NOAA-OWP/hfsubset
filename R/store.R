@@ -92,3 +92,17 @@ store_filter_layer.default <- function(store, layer, col, vals, ...) {
     dplyr::filter(.data[[col]] %in% vals) |>
     dplyr::collect()
 }
+
+
+#' CRS of a store layer
+#'
+#' For stores that return WKB. GeoParquet reads it from the `geo` metadata;
+#' the Lynker Spatial store is CONUS only (EPSG:5070).
+#' @returns Something [sf::st_crs()] accepts, or `NULL`.
+#' @keywords internal
+store_layer_crs <- function(store, layer, ...) {
+  UseMethod("store_layer_crs")
+}
+
+#' @keywords internal
+store_layer_crs.default <- function(store, layer, ...) 5070L

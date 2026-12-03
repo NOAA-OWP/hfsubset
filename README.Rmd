@@ -42,6 +42,21 @@ An optional `outfile` parameter allows writing the subsetted layers back to a ne
   	
 This convention allows `hfsubset` to resolve references across multiple hydrologic networks or catalog systems without ambiguity.
 
+## How the subset is found
+
+Fabrics built by [hydrofabric](https://github.com/lynker-spatial/hydrofabric)
+(NWM v4 / OWP and NWE) carry an upstream index: `upstream_id` (u) and
+`num_upstreams` (k). Everything upstream of a feature has `upstream_id` between
+u and u + k, so a subset is a range query instead of a network walk. The index
+covers the whole file, so subsets cross VPU boundaries.
+
+Flowlines carry either a copy of the flowpath index (NWM v4) or their own
+(NWE); `hfsubset()` checks which. If the index is missing or stale it walks the
+network instead (`index = FALSE` forces this).
+
+Gages and `hl_reference` values must match exactly. A reference id that spans
+several flowpaths subsets from the most downstream one.
+
 ## Usage
 
 ```{r, eval = FALSE, warning=FALSE}

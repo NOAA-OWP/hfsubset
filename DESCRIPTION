@@ -27,9 +27,13 @@ Imports:
     tidyr
 Suggests:
     arrow,
+    jsonlite,
     nanoarrow,
     mapview,
-    RSQLite
+    RSQLite,
+    testthat (>= 3.0.0),
+    withr
+Config/testthat/edition: 3
 Remotes:
     lynker-spatial/hfutils
 Depends:

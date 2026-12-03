@@ -13,12 +13,13 @@ hfsubset(
   xy,
   outfile = NULL,
   lyrs = c("flowpaths", "flowlines", "divides", "nexus", "network", "hydrolocations",
-    "pois", "flowpath-attributes", "divide-attributes"),
+    "pois", "lakes", "flowpath-attributes", "flowline-attributes", "divide-attributes"),
   crs = NULL,
   verbose = FALSE,
   check = FALSE,
   cache = TRUE,
-  optimize = TRUE
+  optimize = TRUE,
+  index = TRUE
 )
 }
 \arguments{
@@ -30,10 +31,11 @@ The store type (GeoPackage vs GeoParquet) is inferred from \code{src}.}
 
 \item{comid}{Origin reference id (NHDPlusV2 COMID where available).}
 
-\item{hl_reference}{Origin \code{hl_reference} tag (e.g. \code{nwis-09112500}).}
+\item{hl_reference}{Origin \code{hl_reference} (e.g. \code{nwis-09112500}), matched
+whole: \code{nwis-0123456} does not match \code{nwis-01234567}.}
 
 \item{gage}{Origin USGS gage id (e.g. \code{"09112500"}). Convenience for
-\code{hl_reference = paste0("nwis-", gage)}; an 8-digit id is expected.}
+\code{hl_reference = paste0("nwis-", gage)}.}
 
 \item{xy}{Origin point as \code{c(x, y)} (defaults to lon/lat, EPSG:4326).
 Resolved to the containing divide, then to its flowpath. Uses the GPKG
@@ -41,11 +43,10 @@ R-tree on OGR stores; reads the full divides layer otherwise.}
 
 \item{outfile}{Optional path to write the subset to a new GeoPackage.}
 
-\item{lyrs}{Character vector of layer names to extract. Defaults to
-c("flowpaths","divides","nexus","network","hydrolocations","pois",
-"flowpath-attributes","divide-attributes").}
+\item{lyrs}{Character vector of layer names to extract. Layers the
+fabric lacks are skipped. Defaults to every layer of a NextGen fabric.}
 
-\item{crs}{Optional EPSG/int for sf outputs when reading GeoParquet (recommended if CRS missing).}
+\item{crs}{CRS for GeoParquet layers. Default: read from the file.}
 
 \item{verbose}{Logical. Emit progress messages. Default \code{FALSE}.}
 
@@ -58,14 +59,23 @@ calls (big win for batch subsetting). Default \code{TRUE}. See
 
 \item{optimize}{Logical. When writing \code{outfile}, index and optimize the
 GeoPackage via \code{\link[=optimize_gpkg]{optimize_gpkg()}}. Default \code{TRUE}.}
+
+\item{index}{Logical. Use the upstream index (\code{upstream_id},
+\code{num_upstreams}) if the fabric has one. If it is missing or stale, walk
+the network instead. Default \code{TRUE}. See
+\code{vignette("upstream-index", package = "hydrofabric")}.}
 }
 \value{
 A named list of tibbles/sf if \code{outfile} is missing; invisibly the list after writing otherwise.
 }
 \description{
 Given a hydrofabric store and an origin identifier (by \code{flowpath_id},
-by a reference id (\code{comid}), or by an \code{hl_reference} tag), build an upstream
-subgraph and return/write filtered layers.
+by a reference id (\code{comid}), by an \code{hl_reference} tag, a gage, or a point),
+select everything upstream of it and return/write the filtered layers.
+}
+\details{
+Fabrics with an upstream index (NWM v4 / OWP and NWE) are subset with
+range queries. Fabrics without one are subset by walking the network.
 }
 \examples{
 \dontrun{

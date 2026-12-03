@@ -1,3 +1,19 @@
+# hfsubset (development version)
+
+* `hfsubset()` uses the fabric's upstream index (`upstream_id`,
+  `num_upstreams`) when it has one. A subset is now a few range queries, and
+  it crosses VPU boundaries in merged domains. Works with both the flowpath
+  index (NWM v4 / OWP) and the flowline index (NWE). Falls back to walking the
+  network if the index is missing or stale; `index = FALSE` forces the walk.
+* `gage` and `hl_reference` match the full reference: `nwis-0123456` no
+  longer matches `nwis-01234567`.
+* `comid` reads `reference_id` (or `hf_id`). One that spans several flowpaths
+  subsets from the most downstream.
+* Default `lyrs` adds `lakes` and `flowline-attributes`.
+* GeoParquet layers read their CRS from the file instead of assuming
+  EPSG:5070, which was wrong for Alaska, Hawaii, PRVI and Guam.
+* Tests cover NWE-style, OWP-style and unindexed fabrics.
+
 # hfsubset 0.2
 
 * Subsetting works against both GeoPackage (OGR) and GeoParquet stores, with
