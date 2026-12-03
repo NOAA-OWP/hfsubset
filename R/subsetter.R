@@ -307,6 +307,8 @@ hfsubset <- function(
 
   # ---- select requested layers ----------------------------------------------
   out <- list()
+  wheres <- list()
+  rowids <- list()
   for (layer in lyrs) {
     if (!store_has_layer(store, layer)) {
       if (verbose) {
@@ -316,6 +318,9 @@ hfsubset <- function(
     }
     preds <- layer_predicates(layer, store_layer_cols(store, layer), ctx)
     out[[layer]] <- store_select(store, layer, preds)
+    wheres[[layer]] <- .where_sql(preds)
+    rowids[layer] <- list(attr(out[[layer]], "rowid"))
+    attr(out[[layer]], "rowid") <- NULL
 
     if (layer %in% c("flowpaths", "flowlines", "divides", "nexus", "hydrolocations", "pois", "events", "lakes")) {
       out[[layer]] <- .to_sf_if_geom(out[[layer]], crs = crs %||% store_layer_crs(store, layer))
@@ -333,7 +338,11 @@ hfsubset <- function(
   }
 
   if (!missing(outfile) && !is.null(outfile)) {
-    written <- hfutils::write_hydrofabric(out, outfile, enforce_dm = FALSE)
+    written <- if (.gpkg_can_copy(store, names(out))) {
+      .gpkg_write_subset(store, outfile, wheres, out, rowids = rowids, verbose = verbose)
+    } else {
+      hfutils::write_hydrofabric(out, outfile, enforce_dm = FALSE)
+    }
     if (isTRUE(optimize)) {
       try(optimize_gpkg(written, verbose = verbose), silent = !verbose)
     }

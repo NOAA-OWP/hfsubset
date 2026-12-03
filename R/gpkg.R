@@ -88,11 +88,12 @@
     return(NULL)
   }
   attrs <- setdiff(names(info$types), c(info$fid, info$geom))
-  sel <- sprintf('"%s"', attrs)
+  sel <- c(sprintf('"%s"', attrs), 'rowid AS "..rowid"')
   if (!is.null(info$geom)) sel <- c(sel, paste(.gpkg_wkb_sql(info$geom), "AS \"..wkb\""))
   d <- DBI::dbGetQuery(.ogr_con(store),
     sprintf('SELECT %s FROM "%s" WHERE %s', paste(sel, collapse = ", "), layer, where))
   out <- .gpkg_coerce(d[attrs], info$types)
+  attr(out, "rowid") <- d[["..rowid"]] # lets the writer copy these exact rows
   if (is.null(info$geom)) {
     return(out)
   }
@@ -102,7 +103,9 @@
   sfc <- .promote_to_multi(sfc)
   sf::st_crs(sfc) <- info$crs
   out[[info$geom]] <- sfc
-  sf::st_sf(out, sf_column_name = info$geom)
+  out <- sf::st_sf(out, sf_column_name = info$geom)
+  attr(out, "rowid") <- d[["..rowid"]]
+  out
 }
 
 # Same as st_read(promote_to_multi = TRUE).

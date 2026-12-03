@@ -64,6 +64,9 @@ it walks the network instead (`index = FALSE` forces this).
 Gages and `hl_reference` values must match exactly. A reference id that
 spans several flowpaths subsets from the most downstream one.
 
+With a GeoPackage source, `outfile` is a straight copy of the selected
+rows, with the upstream index recomputed for the subset.
+
 ## Usage
 
 ``` r

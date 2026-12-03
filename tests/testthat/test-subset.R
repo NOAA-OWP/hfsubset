@@ -100,3 +100,19 @@ test_that("a written subset carries an index of its own scope", {
   expect_equal(max(fp$num_upstreams), 3L)
   expect_equal(.ids(run(out, id = "fp-2"), "flowpaths", "flowpath_id"), c("fp-1", "fp-2"))
 })
+
+test_that("a written subset is a copy of the source rows with its own index", {
+  g <- .fabric("nwe")
+  out <- withr::local_tempfile(fileext = ".gpkg")
+  x <- run(g, id = "fp-3", outfile = out)
+  lyr <- sf::st_layers(out)
+  expect_true(all(c("flowpath-attributes", "flowline-attributes") %in% lyr$name)) # names kept
+  expect_equal(lyr$features[lyr$name == "flowpaths"], 4)
+  con <- DBI::dbConnect(RSQLite::SQLite(), out)
+  on.exit(DBI::dbDisconnect(con))
+  n_rt <- DBI::dbGetQuery(con, "SELECT count(*) n FROM rtree_flowpaths_geom")$n
+  expect_equal(n_rt, 4)
+  fl <- DBI::dbGetQuery(con, "SELECT flowline_id, upstream_id, num_upstreams FROM flowlines")
+  expect_equal(max(fl$num_upstreams), nrow(fl) - 1) # flowline 32 is the outlet of all 8
+  expect_false("upstream_id" %in% DBI::dbListFields(con, "hydrolocations")) # schema kept
+})

@@ -7,6 +7,11 @@
   network if the index is missing or stale; `index = FALSE` forces the walk.
 * GeoPackage layers are read with SQLite and wk instead of GDAL: same output,
   3-40x faster.
+* `outfile` copies the selected rows straight from a GeoPackage source and
+  recomputes the upstream index for the subset. Layer names and schemas match
+  the source, so `flowpath-attributes` is no longer renamed
+  `flowpath_attributes` and no index columns are added to tables without them.
+  Other sources still write through `hfutils::write_hydrofabric()`.
 * `gage` and `hl_reference` match the full reference: `nwis-0123456` no
   longer matches `nwis-01234567`.
 * `comid` reads `reference_id` (or `hf_id`). One that spans several flowpaths
