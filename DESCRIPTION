@@ -25,12 +25,10 @@ Imports:
     rlang,
     RSQLite,
     sf,
-    tidyr,
     wk
 Suggests:
     arrow,
     jsonlite,
-    nanoarrow,
     mapview,
     testthat (>= 3.0.0),
     withr

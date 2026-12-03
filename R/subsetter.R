@@ -165,8 +165,7 @@ st_exists_legacy <- function(gpkg, layer) st_exists(gpkg, layer, "gpkg")
 #' hfsubset("path/to/parquet_store", xy = c(-105.1, 40.1), crs = 5070)
 #' }
 #' @importFrom igraph V graph_from_data_frame subcomponent as_ids
-#' @importFrom dplyr filter select distinct left_join mutate pull collect rename bind_rows everything if_any any_of
-#' @importFrom tidyr drop_na
+#' @importFrom dplyr filter select distinct collect any_of
 #' @importFrom cli cli_abort cli_alert_info cli_alert_success cli_alert_warning
 #' @importFrom rlang %||%
 #' @importFrom hfutils as_ogr st_as_sf write_hydrofabric hf_check_invariants

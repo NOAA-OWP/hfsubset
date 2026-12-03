@@ -22,6 +22,7 @@
 * GeoParquet layers read their CRS from the file instead of assuming
   EPSG:5070, which was wrong for Alaska, Hawaii, PRVI and Guam.
 * Tests cover NWE-style, OWP-style and unindexed fabrics.
+* Dropped tidyr. RSQLite and wk are now imports.
 
 # hfsubset 0.2
 
