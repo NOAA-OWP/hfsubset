@@ -102,16 +102,22 @@ store_select.default <- function(store, layer, preds, cols = NULL, geometry = TR
 
 #' @keywords internal
 #
-# Attributes are read with SQLite; features through GDAL.
+# GeoPackages are read with SQLite (see gpkg.R); other OGR sources use GDAL.
 store_select.ogr_store <- function(store, layer, preds, cols = NULL, geometry = TRUE, ...) {
   where <- .where_sql(preds)
   if (!isTRUE(geometry)) {
     have <- store_layer_cols(store, layer)
     sel <- if (is.null(cols)) have else intersect(cols, have)
-    return(DBI::dbGetQuery(.ogr_con(store), sprintf(
+    d <- DBI::dbGetQuery(.ogr_con(store), sprintf(
       'SELECT %s FROM "%s" WHERE %s',
       paste(sprintf('"%s"', sel), collapse = ", "), layer, where
-    )))
+    ))
+    info <- .gpkg_layer_info(store, layer)
+    return(if (is.list(info)) .gpkg_coerce(d, info$types) else d)
+  }
+  direct <- .gpkg_read(store, layer, where)
+  if (!is.null(direct)) {
+    return(direct)
   }
   sf::st_read(store$src,
     query = sprintf('SELECT * FROM "%s" WHERE %s', layer, where),
