@@ -107,17 +107,17 @@ st_exists_legacy <- function(gpkg, layer) st_exists(gpkg, layer, "gpkg")
 
 # ---- main ------------------------------------------------------------------
 
-#' Subset a NextGen HydroFabric from either a GPKG or layered Hive-partitioned GeoParquets
+#' Subset a NextGen hydrofabric from either a GPKG or layered hive-partitioned GeoParquets
 #'
-#' Given a HydroFabric store and an origin identifier (by `flowpath_id`,
-#' by an external `comid`, or by an `hl_reference` tag), build an upstream
+#' Given a hydrofabric store and an origin identifier (by `flowpath_id`,
+#' by a reference id (`comid`), or by an `hl_reference` tag), build an upstream
 #' subgraph and return/write filtered layers.
 #'
 #' @param src       Path to a GeoPackage (.gpkg) OR the root directory of layered
 #'                  hive-partitioned GeoParquet (e.g., <root>/<layer>/v1/vpu=01/part-*.parquet).
 #'                  The store type (GeoPackage vs GeoParquet) is inferred from `src`.
 #' @param id        Origin `flowpath_id` (character).
-#' @param comid     Origin NHDPlusV2 COMID.
+#' @param comid     Origin reference id (NHDPlusV2 COMID where available).
 #' @param hl_reference Origin `hl_reference` tag (e.g. `nwis-09112500`).
 #' @param gage      Origin USGS gage id (e.g. `"09112500"`). Convenience for
 #'   `hl_reference = paste0("nwis-", gage)`; an 8-digit id is expected.
@@ -144,7 +144,7 @@ st_exists_legacy <- function(gpkg, layer) st_exists(gpkg, layer, "gpkg")
 #' # Subset upstream of a USGS gage from a local GeoPackage, returning layers
 #' sub <- hfsubset("conus_nextgen.gpkg", gage = "09112500")
 #'
-#' # Subset by origin COMID and write an optimized GeoPackage
+#' # Subset by origin reference id and write an optimized GeoPackage
 #' hfsubset(
 #'   "conus_nextgen.gpkg",
 #'   comid = 101,

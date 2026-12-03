@@ -33,15 +33,10 @@ navbar:
     stack:
       text: Stack
       menu:
-        - text: "Architecture overview"
-          href: https://lynker-spatial.github.io/hfpublish/articles/architecture.html
-        - text: -------
-        - text: "hfutils — base"
+        - text: "hfutils: base"
           href: https://lynker-spatial.github.io/hfutils
-        - text: "hydrofabric — build"
+        - text: "hydrofabric: build"
           href: https://lynker-spatial.github.io/hydrofabric
-        - text: "hfpublish — publish"
-          href: https://lynker-spatial.github.io/hfpublish
     lynker:
       text: Lynker Spatial
       href: https://www.lynker-spatial.com/
@@ -52,3 +47,21 @@ footer:
     right: lynker
   components:
     lynker: "The subsetting layer of the [Lynker Spatial](https://www.lynker-spatial.com/) hydrofabric stack"
+
+home:
+  title: hfsubset
+  description: >
+    Subset a NextGen hydrofabric upstream of a point, gage, reference id, or
+    hydrolocation, from a local GeoPackage or a cloud GeoParquet store.
+
+reference:
+  - title: Subset
+    desc: Extract the network upstream of an origin.
+    contents:
+      - hfsubset
+      - hfsubset_clear_cache
+  - title: Utilities
+    desc: View and optimize hydrofabric GeoPackages.
+    contents:
+      - hfview
+      - optimize_gpkg

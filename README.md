@@ -20,7 +20,7 @@ specified location.
 
 ## Overview
 
-The function operates on a Hydrofabric GeoPackage—a standardized
+The function operates on a Hydrofabric GeoPackage, a standardized
 container for vector-based hydrologic data layers (e.g., flowpaths,
 catchments, waterbodies). Given a reference point such as an NHDPlusV2
 COMID (`comid`), Hydrofabric ID (`id`), or hydrolocation reference
@@ -74,8 +74,8 @@ lobstr::tree(z, max_depth = 1)
 hfview(z)
 ```
 
-Or pull a subset directly from the public Lynker Spatial store — no
-local file needed:
+Or pull a subset directly from the public Lynker Spatial store, no local
+file needed:
 
 ``` r
 hfutils::lynker_spatial_auth()

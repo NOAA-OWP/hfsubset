@@ -27,7 +27,7 @@ base_dir <- "path/to/hydrofabric"   # directory of local hydrofabric GeoPackages
 
 ## Overview
 
-The function operates on a Hydrofabric GeoPackage—a standardized container for vector-based hydrologic data layers (e.g., flowpaths, catchments, waterbodies). Given a reference point such as an NHDPlusV2 COMID (`comid`), Hydrofabric ID (`id`), or hydrolocation reference (`hl_reference`), it identifies and extracts all upstream features connected through the hydrologic network.
+The function operates on a Hydrofabric GeoPackage, a standardized container for vector-based hydrologic data layers (e.g., flowpaths, catchments, waterbodies). Given a reference point such as an NHDPlusV2 COMID (`comid`), Hydrofabric ID (`id`), or hydrolocation reference (`hl_reference`), it identifies and extracts all upstream features connected through the hydrologic network.
 
 Each output layer is returned as an `sf` object containing only features contributing to the specified reference location. This structure makes it straightforward to visualize, analyze, or export targeted drainage areas without needing to process the full dataset.
 
@@ -68,7 +68,7 @@ lobstr::tree(z, max_depth = 1)
 hfview(z)
 ```
 
-Or pull a subset directly from the public Lynker Spatial store — no local file
+Or pull a subset directly from the public Lynker Spatial store, no local file
 needed:
 
 ```{r, eval = FALSE, warning=FALSE}

@@ -2,7 +2,7 @@
 % Please edit documentation in R/subsetter.R
 \name{hfsubset}
 \alias{hfsubset}
-\title{Subset a NextGen HydroFabric from either a GPKG or layered Hive-partitioned GeoParquets}
+\title{Subset a NextGen hydrofabric from either a GPKG or layered hive-partitioned GeoParquets}
 \usage{
 hfsubset(
   src,
@@ -28,7 +28,7 @@ The store type (GeoPackage vs GeoParquet) is inferred from \code{src}.}
 
 \item{id}{Origin \code{flowpath_id} (character).}
 
-\item{comid}{Origin NHDPlusV2 COMID.}
+\item{comid}{Origin reference id (NHDPlusV2 COMID where available).}
 
 \item{hl_reference}{Origin \code{hl_reference} tag (e.g. \code{nwis-09112500}).}
 
@@ -63,8 +63,8 @@ GeoPackage via \code{\link[=optimize_gpkg]{optimize_gpkg()}}. Default \code{TRUE
 A named list of tibbles/sf if \code{outfile} is missing; invisibly the list after writing otherwise.
 }
 \description{
-Given a HydroFabric store and an origin identifier (by \code{flowpath_id},
-by an external \code{comid}, or by an \code{hl_reference} tag), build an upstream
+Given a hydrofabric store and an origin identifier (by \code{flowpath_id},
+by a reference id (\code{comid}), or by an \code{hl_reference} tag), build an upstream
 subgraph and return/write filtered layers.
 }
 \examples{
@@ -72,7 +72,7 @@ subgraph and return/write filtered layers.
 # Subset upstream of a USGS gage from a local GeoPackage, returning layers
 sub <- hfsubset("conus_nextgen.gpkg", gage = "09112500")
 
-# Subset by origin COMID and write an optimized GeoPackage
+# Subset by origin reference id and write an optimized GeoPackage
 hfsubset(
   "conus_nextgen.gpkg",
   comid = 101,
