@@ -4,7 +4,15 @@
 \alias{store_upstream_ids}
 \title{Resolve the upstream id table for an origin flowpath}
 \usage{
-store_upstream_ids(store, origin_fp_id, vpu, has_vpuid, cache = TRUE, ...)
+store_upstream_ids(
+  store,
+  origin_fp_id,
+  vpu,
+  has_vpuid,
+  cache = TRUE,
+  layer = "network",
+  ...
+)
 }
 \arguments{
 \item{store}{A store object.}
@@ -16,6 +24,9 @@ store_upstream_ids(store, origin_fp_id, vpu, has_vpuid, cache = TRUE, ...)
 \item{has_vpuid}{Logical; whether the network carries a \code{vpuid} column.}
 
 \item{cache}{Logical; reuse the per-(source, VPU) graph (default path).}
+
+\item{layer}{Layer to walk: \code{"network"}, or \code{"flowpaths"} for a
+reference fabric, whose \code{flowpath_toid} names a flowpath.}
 }
 \value{
 A data.frame of upstream id columns.

@@ -219,18 +219,26 @@ hfsubset <- function(
     ))
   }
 
-  has_net <- store_has_layer(store, "network")
-  net_cols <- if (has_net) store_layer_cols(store, "network") else character()
+  # The layer to resolve origins on and walk: `network` on NextGen fabrics.
+  # A reference fabric has no network layer; its flowpaths link flowpath to
+  # flowpath directly (`flowpath_toid` is a flowpath id), so walk those.
+  walk_layer <- if (store_has_layer(store, "network")) {
+    "network"
+  } else if (store_has_layer(store, "flowpaths") &&
+    all(c("flowpath_id", "flowpath_toid") %in% store_layer_cols(store, "flowpaths"))) {
+    "flowpaths"
+  }
+  net_cols <- if (!is.null(walk_layer)) store_layer_cols(store, walk_layer) else character()
 
   # ---- resolve origin: candidate flowpath (and flowline) ids ----------------
   # A reference id or gage can map to several flowpaths. The index path uses
   # the most downstream; the walk uses the first.
   origin <- list(fp = character(), fl = NULL)
   .from_network <- function(preds) {
-    if (!has_net) {
+    if (is.null(walk_layer)) {
       return(NULL)
     }
-    store_select(store, "network", preds,
+    store_select(store, walk_layer, preds,
       cols = c("flowpath_id", "flowline_id", "vpuid"), geometry = FALSE
     )
   }
@@ -286,9 +294,9 @@ hfsubset <- function(
     # Walk the network: a recursive SQL query for GeoPackages, a cached
     # igraph for other stores. Both follow flowline_toid (not nexuses, which
     # older fabrics don't list completely).
-    if (!has_net) {
+    if (is.null(walk_layer)) {
       cli::cli_abort(c(
-        "!" = "This fabric has no usable upstream index and no {.strong network} layer to traverse."
+        "!" = "This fabric has no usable upstream index, no {.strong network} layer and no {.code flowpath_toid} to traverse."
       ))
     }
     has_vpuid <- "vpuid" %in% net_cols
@@ -300,7 +308,7 @@ hfsubset <- function(
     # each root walks within its own VPU (an outlet's tributaries can come
     # from a neighbouring one)
     root_vpu <- if (has_vpuid) {
-      v <- store_select(store, "network", list(.p_in("flowpath_id", roots)),
+      v <- store_select(store, walk_layer, list(.p_in("flowpath_id", roots)),
         cols = c("flowpath_id", "vpuid"), geometry = FALSE
       )
       as.character(v$vpuid[match(roots, v$flowpath_id)])
@@ -309,7 +317,7 @@ hfsubset <- function(
     }
     cli::cli_alert_info("Origin: {origin_fp_id} (VPU: {root_vpu[1]}); traversing the network")
     vpu_sub <- do.call(rbind, lapply(seq_along(roots), function(i) {
-      store_upstream_ids(store, roots[i], root_vpu[i], has_vpuid, cache = cache)
+      store_upstream_ids(store, roots[i], root_vpu[i], has_vpuid, cache = cache, layer = walk_layer)
     }))
     ctx <- .ctx_from_traversal(vpu_sub)
   } else {

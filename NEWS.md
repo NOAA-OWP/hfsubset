@@ -1,5 +1,9 @@
 # hfsubset (development version)
 
+* A reference fabric, which has no `network` layer, is walked along its
+  flowpaths (`flowpath_id` -> `flowpath_toid`), so `hfsubset()` subsets a
+  reference by `gage`, `hl_reference` or `id` again. A REAL `flowpath_id` on
+  hydrolocations no longer prints as scientific notation (`1e+05`).
 * `hfsubset()` uses the fabric's upstream index (`upstream_id`,
   `num_upstreams`) when it has one. A subset is now a few range queries, and
   it crosses VPU boundaries in merged domains. Works with both the flowpath

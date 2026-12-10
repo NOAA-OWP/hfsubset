@@ -171,3 +171,30 @@ test_that("an outlet subset written to a file carries one index per tributary", 
   # two outlets in the subset: fp-2 (with fp-1) and fp-5
   expect_equal(sort(fp$num_upstreams), c(0L, 0L, 1L))
 })
+
+test_that("a reference fabric (no network layer) is walked along flowpath_toid", {
+  # Reference schema: integer flowpath ids, flowpath_toid names a flowpath,
+  # REAL flowpath_id on hydrolocations. 100000 -> 200000 -> 300000 (outlet),
+  # 400000 -> 200000; 500000 drains elsewhere.
+  g <- withr::local_tempfile(fileext = ".gpkg")
+  id <- c(100000L, 200000L, 300000L, 400000L, 500000L)
+  fp <- data.frame(flowpath_id = id, flowpath_toid = c(200000L, 300000L, 0L, 200000L, 0L),
+    divide_id = id, vpuid = "02")
+  line <- function(i) sf::st_linestring(rbind(c(i, 0), c(i + 1, 1)))
+  sq <- function(i) sf::st_polygon(list(rbind(c(i, 0), c(i + 1, 0), c(i + 1, 1), c(i, 1), c(i, 0))))
+  sf::st_write(sf::st_sf(fp, geom = sf::st_sfc(lapply(1:5, line), crs = 5070)), g, "flowpaths", quiet = TRUE)
+  sf::st_write(sf::st_sf(data.frame(divide_id = id, flowpath_id = id),
+    geom = sf::st_sfc(lapply(1:5, sq), crs = 5070)), g, "divides", quiet = TRUE)
+  sf::st_write(sf::st_sf(data.frame(flowpath_id = 200000, hl_reference = "nwis-01234567"),
+    geom = sf::st_sfc(sf::st_point(c(2, 0)), crs = 5070)), g, "hydrolocations", quiet = TRUE)
+
+  want <- c("100000", "200000", "400000")
+  x <- run(g, gage = "01234567")
+  expect_equal(.ids(x, "flowpaths", "flowpath_id"), want)
+  expect_equal(.ids(x, "divides", "divide_id"), want)
+  expect_equal(.ids(run(g, id = "300000"), "flowpaths", "flowpath_id"), sort(c(want, "300000")))
+
+  out <- withr::local_tempfile(fileext = ".gpkg")
+  run(g, gage = "01234567", outfile = out)
+  expect_equal(sort(as.character(sf::st_read(out, "flowpaths", quiet = TRUE)$flowpath_id)), want)
+})

@@ -441,7 +441,8 @@ resolve_hl_reference <- function(store, ref) {
     hit <- vapply(tok, function(t) ref %in% trimws(t), logical(1))
     fp <- unique(stats::na.omit(cand$flowpath_id[hit]))
     if (length(fp)) {
-      return(as.character(fp))
+      # a reference stores flowpath_id as REAL; as.character(1e5) is "1e+05"
+      return(if (is.numeric(fp)) format(fp, scientific = FALSE, trim = TRUE) else as.character(fp))
     }
   }
   character(0)
