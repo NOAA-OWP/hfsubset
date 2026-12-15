@@ -1,12 +1,9 @@
 # Locate the divide containing a point
 
-Resolve an `xy` coordinate to the divide (catchment) polygon that
-contains it. Used by
-[`hfsubset()`](https://lynker-spatial.github.io/hfsubset/reference/hfsubset.md)
-to support point-based origins ("subset above where I clicked"). Mirrors
-the lat/lon lookup in CIROH's NGIAB_data_preprocess: transform the point
-to the layer CRS, hit the spatial index for candidates, then test exact
-containment.
+Finds the divide that contains `xy`, for
+[`hfsubset()`](https://lynker-spatial.github.io/hfsubset/reference/hfsubset.md)'s
+point origin. The point is transformed to the layer's CRS, candidates
+come from the spatial index, and containment is then tested exactly.
 
 ## Usage
 

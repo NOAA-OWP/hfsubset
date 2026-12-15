@@ -14,3 +14,12 @@ hfsubset_clear_cache()
 ## Value
 
 Number of cached entries removed, invisibly.
+
+## Examples
+
+``` r
+if (FALSE) { # \dontrun{
+# After a batch of subsets, free the cached per-VPU graphs
+hfsubset_clear_cache()
+} # }
+```

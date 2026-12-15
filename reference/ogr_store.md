@@ -1,11 +1,9 @@
 # Create a lazy OGR store
 
-Resolves the source's layer names and per-layer CRS once at construction
-so repeated
-[`store_has_layer()`](https://lynker-spatial.github.io/hfsubset/reference/store_has_layer.md)
-/ point-lookup calls within a single subset don't each re-open the file
-with
-[`sf::st_layers()`](https://r-spatial.github.io/sf/reference/st_layers.html).
+Reads layer names and CRS once, and caches column names, so a subset
+doesn't reopen the file for each lookup. Queries share one read-only
+SQLite connection, closed by
+[`store_close()`](https://lynker-spatial.github.io/hfsubset/reference/store_close.md).
 
 ## Usage
 

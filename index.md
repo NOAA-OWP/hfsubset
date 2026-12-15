@@ -8,7 +8,7 @@ specified location.
 
 ## Overview
 
-The function operates on a Hydrofabric GeoPackage—a standardized
+The function operates on a Hydrofabric GeoPackage, a standardized
 container for vector-based hydrologic data layers (e.g., flowpaths,
 catchments, waterbodies). Given a reference point such as an NHDPlusV2
 COMID (`comid`), Hydrofabric ID (`id`), or hydrolocation reference
@@ -38,6 +38,32 @@ returned in memory.
 This convention allows `hfsubset` to resolve references across multiple
 hydrologic networks or catalog systems without ambiguity.
 
+## How the subset is found
+
+Fabrics built by
+[hydrofabric](https://github.com/lynker-spatial/hydrofabric) (NWM v4 /
+OWP and NWE) carry an upstream index: `upstream_id` (u) and
+`num_upstreams` (k). Everything upstream of a feature has `upstream_id`
+between u and u + k, so a subset is a range query instead of a network
+walk. The index covers the whole file, so subsets cross VPU boundaries.
+
+Flowlines carry either a copy of the flowpath index (NWM v4) or their
+own (NWE);
+[`hfsubset()`](https://lynker-spatial.github.io/hfsubset/reference/hfsubset.md)
+checks which. If the index is missing or stale it walks the network
+instead (`index = FALSE` forces this).
+
+`terminus = "outlet"` ends the subset at the point the origin drains to
+(its nexus) instead of at the origin itself, so every tributary joining
+there is included. Useful for a gage at a confluence.
+
+Gages and `hl_reference` values must match exactly. A reference id that
+spans several flowpaths subsets from the most downstream one.
+
+With a GeoPackage source, `outfile` is a straight copy of the selected
+rows, with the upstream index recomputed for the subset. The source is
+never modified.
+
 ## Usage
 
 ``` r
@@ -47,69 +73,34 @@ library(mapview)
 
 x <- hfsubset(src =  glue::glue('{base_dir}/v3.0/reference_fabric.gpkg'),
               hl_reference = "nwis-07187000")
-#> ℹ Inferred store type: ogr_store
-#> ℹ Origin flowpath: 7590701 (VPU: 11)
 lobstr::tree(x, max_depth = 1)
-#> <list>
-#> ├─flowpaths: S3<sf/tbl_df/tbl/data.frame>...
-#> ├─divides: S3<sf/tbl_df/tbl/data.frame>...
-#> ├─network: S3<tbl_df/tbl/data.frame>...
-#> ├─hydrolocations: S3<sf/tbl_df/tbl/data.frame>...
-#> └─pois: S3<sf/tbl_df/tbl/data.frame>...
 hfview(x)
-#> Google Chrome was not found. Try setting the `CHROMOTE_CHROME` environment variable to the executable of a Chromium-based browser, such as Google Chrome, Chromium or Brave.
 ```
-
-![](reference/figures/README-unnamed-chunk-2-1.png)
 
 ``` r
 
-
-
 y <- hfsubset(src =  glue::glue('{base_dir}/v3.0/refactored_fabric.gpkg'),
-              hl_reference = "nwis-07187000") 
-#> ℹ Inferred store type: ogr_store
-#> ℹ Origin flowpath: 7590701 (VPU: 11)
+              hl_reference = "nwis-07187000")
 lobstr::tree(y, max_depth = 1)
-#> <list>
-#> ├─flowpaths: S3<sf/tbl_df/tbl/data.frame>...
-#> ├─divides: S3<sf/tbl_df/tbl/data.frame>...
-#> ├─network: S3<tbl_df/tbl/data.frame>...
-#> ├─hydrolocations: S3<sf/tbl_df/tbl/data.frame>...
-#> └─pois: S3<sf/tbl_df/tbl/data.frame>...
 hfview(y)
 ```
 
-![](reference/figures/README-unnamed-chunk-2-2.png)
-
 ``` r
-
 
 z <- hfsubset(src =  glue::glue('{base_dir}/CONUS/v2.2/nextgen/v2.2_conus.gpkg'),
               hl_reference = "nwis-07187000")
-#> ℹ Inferred store type: ogr_store
-#> ℹ Origin flowpath: 7590701 (VPU: 11)
 lobstr::tree(z, max_depth = 1)
-#> <list>
-#> ├─flowpaths: S3<sf/tbl_df/tbl/data.frame>...
-#> ├─divides: S3<sf/tbl_df/tbl/data.frame>...
-#> ├─nexus: S3<sf/tbl_df/tbl/data.frame>...
-#> ├─network: S3<tbl_df/tbl/data.frame>...
-#> ├─hydrolocations: S3<tbl_df/tbl/data.frame>...
-#> ├─pois: S3<tbl_df/tbl/data.frame>...
-#> ├─flowpath-attributes: S3<tbl_df/tbl/data.frame>...
-#> └─divide-attributes: S3<tbl_df/tbl/data.frame>...
 hfview(z)
 ```
 
-![](reference/figures/README-unnamed-chunk-2-3.png)
+Or pull a subset directly from the public Lynker Spatial store, no local
+file needed:
 
 ``` r
 
-
-# hfutils::lynker_spatial_auth()
-# hfsubset(src = "ls://3.0/superconus/reference",
-#          hl_reference = "nwis-07187000",
-#          lyrs = c("network", "flowpaths", "divides")) |>
-#   lobstr::tree(max_depth = 1)
+hfutils::lynker_spatial_auth()
+hfsubset(src = "ls://3.0/superconus/reference",
+         hl_reference = "nwis-07187000",
+         lyrs = c("network", "flowpaths", "divides")) |>
+  lobstr::tree(max_depth = 1)
 ```

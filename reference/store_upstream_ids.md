@@ -1,15 +1,21 @@
-# Resolve the upstream id table for an origin flowpath
+# Walk the network upstream of an origin flowpath
 
-Return the subset of the network's id table (one row per upstream
-flowline/flowpath) that drains to `origin_fp_id`. The result carries
-whichever of `flowpath_id`, `flowpath_toid`, `poi_id`, `divide_id`,
-`flowline_id` the schema provides – enough to filter every downstream
-layer.
+Returns the rows of the walked layer that drain to `origin_fp_id`, with
+whichever of `flowpath_id`, `flowpath_toid`, `poi_id`, `divide_id` and
+`flowline_id` it has. Those ids select the rows of every other layer.
 
 ## Usage
 
 ``` r
-store_upstream_ids(store, origin_fp_id, vpu, has_vpuid, cache = TRUE, ...)
+store_upstream_ids(
+  store,
+  origin_fp_id,
+  vpu,
+  has_vpuid,
+  cache = TRUE,
+  layer = "network",
+  ...
+)
 ```
 
 ## Arguments
@@ -34,16 +40,17 @@ store_upstream_ids(store, origin_fp_id, vpu, has_vpuid, cache = TRUE, ...)
 
   Logical; reuse the per-(source, VPU) graph (default path).
 
+- layer:
+
+  Layer to walk: `"network"`, or `"flowpaths"` for a reference fabric,
+  whose `flowpath_toid` names a flowpath.
+
 ## Value
 
 A data.frame of upstream id columns.
 
 ## Details
 
-Dispatch picks the cheapest correct traversal for the backend:
-
-- `ogr_store` pushes the walk into SQLite with a recursive CTE, touching
-  only upstream rows (no whole-VPU materialization, no graph build).
-
-- the default collects the VPU's edges once and walks an in-memory
-  igraph, caching both per (source, VPU) for batch reuse.
+GeoPackages are walked in SQLite with a recursive query, which reads
+only the upstream rows. Other stores read the VPU's edges once and walk
+an igraph, cached per source and VPU.

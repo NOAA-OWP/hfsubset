@@ -1,8 +1,8 @@
-# Subset a NextGen HydroFabric from either a GPKG or layered Hive-partitioned GeoParquets
+# Subset a hydrofabric upstream of an origin
 
-Given a HydroFabric store and an origin identifier (by `flowpath_id`, by
-an external `comid`, or by an `hl_reference` tag), build an upstream
-subgraph and return/write filtered layers.
+Selects everything upstream of an origin (a `flowpath_id`, reference id,
+`hl_reference`, gage or point) from a GeoPackage or GeoParquet
+hydrofabric, and returns or writes those layers.
 
 ## Usage
 
@@ -16,12 +16,14 @@ hfsubset(
   xy,
   outfile = NULL,
   lyrs = c("flowpaths", "flowlines", "divides", "nexus", "network", "hydrolocations",
-    "pois", "flowpath-attributes", "divide-attributes"),
+    "pois", "lakes", "flowpath-attributes", "flowline-attributes", "divide-attributes"),
   crs = NULL,
   verbose = FALSE,
   check = FALSE,
   cache = TRUE,
-  optimize = TRUE
+  optimize = TRUE,
+  index = TRUE,
+  terminus = c("feature", "outlet")
 )
 ```
 
@@ -29,9 +31,9 @@ hfsubset(
 
 - src:
 
-  Path to a GeoPackage (.gpkg) OR the root directory of layered
-  hive-partitioned GeoParquet (e.g., //v1/vpu=01/part-\*.parquet). The
-  store type (GeoPackage vs GeoParquet) is inferred from `src`.
+  A GeoPackage (`.gpkg`), the root directory of a GeoParquet fabric with
+  one hive-partitioned directory per layer
+  (`<root>/<layer>/vpuid=01/part-0.parquet`), or an `ls://` URI.
 
 - id:
 
@@ -39,16 +41,17 @@ hfsubset(
 
 - comid:
 
-  Origin NHDPlusV2 COMID.
+  Origin reference id (NHDPlusV2 COMID where available).
 
 - hl_reference:
 
-  Origin `hl_reference` tag (e.g. `nwis-09112500`).
+  Origin `hl_reference` (e.g. `nwis-09112500`), matched whole:
+  `nwis-0123456` does not match `nwis-01234567`.
 
 - gage:
 
   Origin USGS gage id (e.g. `"09112500"`). Convenience for
-  `hl_reference = paste0("nwis-", gage)`; an 8-digit id is expected.
+  `hl_reference = paste0("nwis-", gage)`.
 
 - xy:
 
@@ -62,14 +65,12 @@ hfsubset(
 
 - lyrs:
 
-  Character vector of layer names to extract. Defaults to
-  c("flowpaths","divides","nexus","network","hydrolocations","pois",
-  "flowpath-attributes","divide-attributes").
+  Character vector of layer names to extract. Layers the fabric lacks
+  are skipped. Defaults to every layer of a NextGen fabric.
 
 - crs:
 
-  Optional EPSG/int for sf outputs when reading GeoParquet (recommended
-  if CRS missing).
+  CRS for GeoParquet layers. Default: read from the file.
 
 - verbose:
 
@@ -77,13 +78,13 @@ hfsubset(
 
 - check:
 
-  Logical. If `TRUE`, run `hfutils::hf_check_invariants("ngen", ...)` on
-  the returned subset (warnings only, does not stop). Default `FALSE`.
+  Logical. Run `hfutils::hf_check_invariants("ngen", ...)` on the
+  subset; problems are warnings. Default `FALSE`.
 
 - cache:
 
-  Logical. Reuse an in-memory per-VPU network graph across calls (big
-  win for batch subsetting). Default `TRUE`. See
+  Logical. When walking a non-GeoPackage store, keep each VPU's network
+  graph in memory for later calls. Default `TRUE`. See
   [`hfsubset_clear_cache()`](https://lynker-spatial.github.io/hfsubset/reference/hfsubset_clear_cache.md).
 
 - optimize:
@@ -92,7 +93,45 @@ hfsubset(
   [`optimize_gpkg()`](https://lynker-spatial.github.io/hfsubset/reference/optimize_gpkg.md).
   Default `TRUE`.
 
+- index:
+
+  Logical. Use the upstream index (`upstream_id`, `num_upstreams`) if
+  the fabric has one. If it is missing or stale, walk the network
+  instead. Default `TRUE`. See
+  `vignette("upstream-index", package = "hydrofabric")`.
+
+- terminus:
+
+  Where the subset ends. `"feature"` (default): the requested flowpath
+  and everything upstream of it. `"outlet"`: everything draining to the
+  point that flowpath drains to (its nexus, usually where a gage or POI
+  sits), so other tributaries joining there are included.
+
 ## Value
 
-A named list of tibbles/sf if `outfile` is missing; invisibly the list
-after writing otherwise.
+A named list of layers (`sf` for spatial ones). With `outfile`, the same
+list, invisibly.
+
+## Details
+
+Fabrics with an upstream index (NWM v4 / OWP and NWE) are subset with
+range queries. Fabrics without one are subset by walking the network.
+
+## Examples
+
+``` r
+if (FALSE) { # \dontrun{
+# Subset upstream of a USGS gage from a local GeoPackage, returning layers
+sub <- hfsubset("conus_nextgen.gpkg", gage = "09112500")
+
+# Subset by origin reference id and write an optimized GeoPackage
+hfsubset(
+  "conus_nextgen.gpkg",
+  comid = 101,
+  outfile = "subset.gpkg"
+)
+
+# Subset by point (lon/lat) from a hive-partitioned GeoParquet store
+hfsubset("path/to/parquet_store", xy = c(-105.1, 40.1), crs = 5070)
+} # }
+```

@@ -1,6 +1,6 @@
-# View layers with mapview (robust to NULLs/mixed lists)
+# View hydrofabric layers with mapview
 
-View layers with mapview (robust to NULLs/mixed lists)
+View hydrofabric layers with mapview
 
 ## Usage
 
@@ -12,7 +12,10 @@ hfview(x, quiet = FALSE, drop_empty = TRUE)
 
 - x:
 
-  List (possibly mixed, with NULLs) or path to a GeoPackage (.gpkg).
+  A list of layers, as returned by
+  [`hfsubset()`](https://lynker-spatial.github.io/hfsubset/reference/hfsubset.md)
+  (non-`sf` elements and `NULL`s are skipped), or a path to a
+  GeoPackage.
 
 - quiet:
 
@@ -27,3 +30,16 @@ hfview(x, quiet = FALSE, drop_empty = TRUE)
 
 A mapview object (if any layers + mapview available) or NULL
 (invisibly).
+
+## Examples
+
+``` r
+if (FALSE) { # \dontrun{
+# View the layers returned by a subset
+sub <- hfsubset("conus_nextgen.gpkg", gage = "09112500")
+hfview(sub)
+
+# Or view a GeoPackage directly
+hfview("subset.gpkg")
+} # }
+```
