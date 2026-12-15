@@ -13,3 +13,5 @@ outputs.zip
 ^_pkgdown\.yml$
 ^pkgdown_site$
 ^\.lintr$
+^\.mailmap$
+^pkgdown$

@@ -1,10 +1,9 @@
 # Register S3 methods for the internal `store_*` generics.
 #
-# These generics and their methods are unexported, and several generics
-# (store_has_layer, store_get_layer) have no `.default`, so dispatch *must* find
-# the class method or it hard-errors. Rather than hand-maintain a list (easy to
-# leave incomplete), discover every `generic.class` method in the namespace and
-# register it. New store methods are picked up automatically.
+# The generics and methods are not exported, and some generics have no
+# default method, so every method has to be registered for dispatch to work.
+# Register each `generic.class` function in the namespace rather than keep a
+# list by hand.
 .onLoad <- function(libname, pkgname) {
   ns <- asNamespace(pkgname)
   generics <- c(
@@ -20,3 +19,8 @@
     registerS3method(g, cls, get(fn, envir = ns), envir = ns)
   }
 }
+
+# Columns named in dplyr filters in store_upstream_ids.default().
+utils::globalVariables(c(
+  "vpuid", "flowpath_id", "flowpath_toid", "flowline_id", "flowline_toid"
+))

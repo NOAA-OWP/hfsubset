@@ -1,16 +1,16 @@
 Package: hfsubset
-Title: Lightweight subsetter for hydrofabric files
-Version: 0.2
+Title: Subset a Hydrofabric Upstream of a Location
+Version: 0.2.0.9000
 Authors@R:
     person(given = "Mike",
            family = "Johnson",
            role = c("aut", "cre"),
            email = "mjohnson@lynker.com")
-Description: A lightweight, dependency-minimal subsetter for hydrofabric
-    products. Given an origin feature (flowpath id, COMID, or hydrolocation
-    reference), it traverses the network upstream and extracts the contributing
-    flowpaths, divides, nexuses, and related layers from a GeoPackage or
-    GeoParquet store.
+Description: Extracts everything upstream of an origin (a flowpath, reference
+    id, hydrolocation, gage or point) from a hydrofabric GeoPackage or
+    GeoParquet store: flowpaths, flowlines, divides, nexuses, POIs and their
+    attribute tables. Uses the fabric's upstream index when it has one, and
+    walks the network when it does not.
 License: Apache License (>= 2)
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
@@ -20,7 +20,7 @@ Imports:
     DBI,
     dbplyr,
     dplyr,
-    hfutils,
+    hfutils (>= 0.4.5),
     igraph,
     rlang,
     RSQLite,
@@ -36,6 +36,6 @@ Config/testthat/edition: 3
 Remotes:
     lynker-spatial/hfutils
 Depends:
-    R (>= 3.5)
+    R (>= 4.1.0)
 URL: https://github.com/lynker-spatial/hfsubset
 BugReports: https://github.com/lynker-spatial/hfsubset/issues
