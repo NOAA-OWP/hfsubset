@@ -1,15 +1,12 @@
-#' Resolve the upstream id table for an origin flowpath
+#' Walk the network upstream of an origin flowpath
 #'
-#' Return the subset of the network's id table (one row per upstream
-#' flowline/flowpath) that drains to `origin_fp_id`. The result carries
-#' whichever of `flowpath_id`, `flowpath_toid`, `poi_id`, `divide_id`,
-#' `flowline_id` the schema provides -- enough to filter every downstream layer.
+#' Returns the rows of the walked layer that drain to `origin_fp_id`, with
+#' whichever of `flowpath_id`, `flowpath_toid`, `poi_id`, `divide_id` and
+#' `flowline_id` it has. Those ids select the rows of every other layer.
 #'
-#' Dispatch picks the cheapest correct traversal for the backend:
-#'   * `ogr_store` pushes the walk into SQLite with a recursive CTE, touching
-#'     only upstream rows (no whole-VPU materialization, no graph build).
-#'   * the default collects the VPU's edges once and walks an in-memory igraph,
-#'     caching both per (source, VPU) for batch reuse.
+#' GeoPackages are walked in SQLite with a recursive query, which reads only
+#' the upstream rows. Other stores read the VPU's edges once and walk an
+#' igraph, cached per source and VPU.
 #'
 #' @param store        A store object.
 #' @param origin_fp_id Origin `flowpath_id`.
@@ -97,10 +94,9 @@ store_upstream_ids.ogr_store <- function(store, origin_fp_id, vpu, has_vpuid, ca
 
 #' @keywords internal
 #
-# Arrow / Lynker-Spatial and any other backend: collect the VPU's edge table
-# once and traverse an igraph in memory. Both the collected table and the built
-# graph are identical for every origin in a VPU, so cache them per (source, VPU)
-# -- the win for batch subsetting one fabric (see hfsubset_clear_cache()).
+# Other stores: read the VPU's edges and walk an igraph. The table and graph
+# are the same for every origin in the VPU, so they are cached per source and
+# VPU (see hfsubset_clear_cache()).
 store_upstream_ids.default <- function(store, origin_fp_id, vpu, has_vpuid, cache = TRUE,
                                        layer = "network", ...) {
   key   <- paste0(.graph_cache_key(store, vpu), "::", layer)
@@ -153,8 +149,7 @@ store_upstream_ids.default <- function(store, origin_fp_id, vpu, has_vpuid, cach
     } else {
       fp_fl_ids[[length(fp_fl_ids)]]
     }
-    # Compare as character: igraph vertex names are character, so coercing the
-    # id column to character is type-safe regardless of its storage type.
+    # igraph vertex names are character, so compare ids as character.
     fl_ids <- .get_upstream(graph, node_id = origin_fl)
     dplyr::filter(vpu_ids, as.character(flowline_id) %in% fl_ids) |>
       dplyr::distinct()

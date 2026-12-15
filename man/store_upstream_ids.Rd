@@ -2,7 +2,7 @@
 % Please edit documentation in R/traverse.R
 \name{store_upstream_ids}
 \alias{store_upstream_ids}
-\title{Resolve the upstream id table for an origin flowpath}
+\title{Walk the network upstream of an origin flowpath}
 \usage{
 store_upstream_ids(
   store,
@@ -32,18 +32,13 @@ reference fabric, whose \code{flowpath_toid} names a flowpath.}
 A data.frame of upstream id columns.
 }
 \description{
-Return the subset of the network's id table (one row per upstream
-flowline/flowpath) that drains to \code{origin_fp_id}. The result carries
-whichever of \code{flowpath_id}, \code{flowpath_toid}, \code{poi_id}, \code{divide_id},
-\code{flowline_id} the schema provides -- enough to filter every downstream layer.
+Returns the rows of the walked layer that drain to \code{origin_fp_id}, with
+whichever of \code{flowpath_id}, \code{flowpath_toid}, \code{poi_id}, \code{divide_id} and
+\code{flowline_id} it has. Those ids select the rows of every other layer.
 }
 \details{
-Dispatch picks the cheapest correct traversal for the backend:
-\itemize{
-\item \code{ogr_store} pushes the walk into SQLite with a recursive CTE, touching
-only upstream rows (no whole-VPU materialization, no graph build).
-\item the default collects the VPU's edges once and walks an in-memory igraph,
-caching both per (source, VPU) for batch reuse.
-}
+GeoPackages are walked in SQLite with a recursive query, which reads only
+the upstream rows. Other stores read the VPU's edges once and walk an
+igraph, cached per source and VPU.
 }
 \keyword{internal}

@@ -11,25 +11,24 @@
     )
   }
 
-  # S3 File
+  # GeoParquet: a file, a directory of layers, or s3://
   if (
     endsWith(src, ".parquet") || startsWith(src, "s3://") || dir.exists(src)
   ) {
     return(arrow_store(src))
   }
 
-  # Local File
   if (endsWith(src, ".gpkg")) {
     return(ogr_store(src))
   }
 
   cli::cli_abort(c(
-    "!" = "Could not infer store type from: {src}",
-    "i" = "Pass store='gpkg' or store='geoparquet'."
+    "!" = "Can't tell what kind of source {.path {src}} is.",
+    "i" = "Give a .gpkg file, a GeoParquet file or directory, or an ls:// URI."
   ))
 }
 
-# Convert to sf if there is a recognizable geometry column (WKB preferred, fall back to WKT)
+# Make `df` an sf if it has a geometry column (WKB, else WKT).
 .to_sf_if_geom <- function(df, crs = NULL) {
   if (inherits(df, "sf")) {
     return(df)
@@ -60,18 +59,18 @@
 
 # ---- main ------------------------------------------------------------------
 
-#' Subset a NextGen hydrofabric from either a GPKG or layered hive-partitioned GeoParquets
+#' Subset a hydrofabric upstream of an origin
 #'
-#' Given a hydrofabric store and an origin identifier (by `flowpath_id`,
-#' by a reference id (`comid`), by an `hl_reference` tag, a gage, or a point),
-#' select everything upstream of it and return/write the filtered layers.
+#' Selects everything upstream of an origin (a `flowpath_id`, reference id,
+#' `hl_reference`, gage or point) from a GeoPackage or GeoParquet hydrofabric,
+#' and returns or writes those layers.
 #'
 #' Fabrics with an upstream index (NWM v4 / OWP and NWE) are subset with
 #' range queries. Fabrics without one are subset by walking the network.
 #'
-#' @param src       Path to a GeoPackage (.gpkg) OR the root directory of layered
-#'                  hive-partitioned GeoParquet (e.g., <root>/<layer>/v1/vpu=01/part-*.parquet).
-#'                  The store type (GeoPackage vs GeoParquet) is inferred from `src`.
+#' @param src       A GeoPackage (`.gpkg`), the root directory of a GeoParquet
+#'   fabric with one hive-partitioned directory per layer
+#'   (`<root>/<layer>/vpuid=01/part-0.parquet`), or an `ls://` URI.
 #' @param id        Origin `flowpath_id` (character).
 #' @param comid     Origin reference id (NHDPlusV2 COMID where available).
 #' @param hl_reference Origin `hl_reference` (e.g. `nwis-09112500`), matched
@@ -86,10 +85,10 @@
 #'   fabric lacks are skipped. Defaults to every layer of a NextGen fabric.
 #' @param crs       CRS for GeoParquet layers. Default: read from the file.
 #' @param verbose   Logical. Emit progress messages. Default `FALSE`.
-#' @param check     Logical. If `TRUE`, run `hfutils::hf_check_invariants("ngen", ...)` on the
-#'   returned subset (warnings only, does not stop). Default `FALSE`.
-#' @param cache     Logical. Reuse an in-memory per-VPU network graph across
-#'   calls (big win for batch subsetting). Default `TRUE`. See
+#' @param check     Logical. Run `hfutils::hf_check_invariants("ngen", ...)` on
+#'   the subset; problems are warnings. Default `FALSE`.
+#' @param cache     Logical. When walking a non-GeoPackage store, keep each
+#'   VPU's network graph in memory for later calls. Default `TRUE`. See
 #'   [hfsubset_clear_cache()].
 #' @param optimize  Logical. When writing `outfile`, index and optimize the
 #'   GeoPackage via [optimize_gpkg()]. Default `TRUE`.
@@ -102,7 +101,8 @@
 #'   the network instead. Default `TRUE`. See
 #'   `vignette("upstream-index", package = "hydrofabric")`.
 #'
-#' @return A named list of tibbles/sf if `outfile` is missing; invisibly the list after writing otherwise.
+#' @return A named list of layers (`sf` for spatial ones). With `outfile`,
+#'   the same list, invisibly.
 #' @examples
 #' \dontrun{
 #' # Subset upstream of a USGS gage from a local GeoPackage, returning layers

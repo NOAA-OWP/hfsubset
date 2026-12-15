@@ -1,10 +1,8 @@
 #' Locate the divide containing a point
 #'
-#' Resolve an `xy` coordinate to the divide (catchment) polygon that contains
-#' it. Used by [hfsubset()] to support point-based origins ("subset above where
-#' I clicked"). Mirrors the lat/lon lookup in CIROH's NGIAB_data_preprocess:
-#' transform the point to the layer CRS, hit the spatial index for candidates,
-#' then test exact containment.
+#' Finds the divide that contains `xy`, for [hfsubset()]'s point origin. The
+#' point is transformed to the layer's CRS, candidates come from the spatial
+#' index, and containment is then tested exactly.
 #'
 #' @param store  A store object.
 #' @param xy     Numeric length-2 vector, `c(x, y)` (e.g. `c(lon, lat)`).
@@ -20,10 +18,8 @@ store_locate_point <- function(store, xy, crs_pt = 4326, layer = "divides", ...)
 
 #' @keywords internal
 #
-# OGR/GPKG: use GDAL's `wkt_filter`, which routes through the GPKG R-tree, so we
-# only deserialize the handful of polygons whose bounding box covers the point,
-# then confirm with an exact st_intersects. This is the cheap path NGIAB gets
-# from `rtree_divides_geom`.
+# GeoPackage: GDAL's `wkt_filter` uses the R-tree, so only polygons whose
+# bounding box covers the point are read.
 store_locate_point.ogr_store <- function(store, xy, crs_pt = 4326, layer = "divides", ...) {
   if (!layer %in% store$layers) {
     cli::cli_abort(c("!" = "No {.strong {layer}} layer in the source for point lookup."))
@@ -50,9 +46,7 @@ store_locate_point.ogr_store <- function(store, xy, crs_pt = 4326, layer = "divi
 
 #' @keywords internal
 #
-# Arrow / Lynker-Spatial: no spatial index available, so collect the divides
-# layer and test containment in-memory. For CONUS-scale stores this materializes
-# a lot of geometry; we warn so the cost is not a surprise.
+# Other stores have no spatial index, so the whole divides layer is read.
 store_locate_point.default <- function(store, xy, crs_pt = 4326, layer = "divides", ...) {
   if (!store_has_layer(store, layer)) {
     cli::cli_abort(c("!" = "No {.strong {layer}} layer in the source for point lookup."))

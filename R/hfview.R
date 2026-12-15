@@ -1,6 +1,7 @@
-#' View layers with mapview (robust to NULLs/mixed lists)
+#' View hydrofabric layers with mapview
 #'
-#' @param x List (possibly mixed, with NULLs) or path to a GeoPackage (.gpkg).
+#' @param x A list of layers, as returned by [hfsubset()] (non-`sf` elements
+#'   and `NULL`s are skipped), or a path to a GeoPackage.
 #' @param quiet Logical; if TRUE, suppress messages when mapview isn't installed or no layers found.
 #' @param drop_empty Logical; if TRUE, drop sf layers with zero rows. Default TRUE.
 #' @return A mapview object (if any layers + mapview available) or NULL (invisibly).

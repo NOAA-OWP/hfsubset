@@ -20,10 +20,8 @@ An \code{sf} of the matching divide row(s); zero rows if the point falls
 outside the fabric.
 }
 \description{
-Resolve an \code{xy} coordinate to the divide (catchment) polygon that contains
-it. Used by \code{\link[=hfsubset]{hfsubset()}} to support point-based origins ("subset above where
-I clicked"). Mirrors the lat/lon lookup in CIROH's NGIAB_data_preprocess:
-transform the point to the layer CRS, hit the spatial index for candidates,
-then test exact containment.
+Finds the divide that contains \code{xy}, for \code{\link[=hfsubset]{hfsubset()}}'s point origin. The
+point is transformed to the layer's CRS, candidates come from the spatial
+index, and containment is then tested exactly.
 }
 \keyword{internal}

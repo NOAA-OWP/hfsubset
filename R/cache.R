@@ -1,10 +1,6 @@
-# Per-(source, VPU) cache of the collected network id table and its igraph.
-#
-# Rebuilding the upstream-traversal graph means collect()-ing the VPU's network
-# rows and constructing an igraph every call. Batch workflows (many gages over
-# one fabric/VPU -- e.g. the calibration-subset scripts) repeat that work
-# identically. NGIAB's `get_graph()` is `@cache`-decorated and pickles the
-# igraph for the same reason; we keep an in-memory env keyed by source + VPU.
+# The network id table and igraph for each source and VPU, used by the walk on
+# stores other than GeoPackage. Subsetting many gages from one fabric would
+# otherwise rebuild the same graph every call.
 .graph_cache <- new.env(parent = emptyenv())
 
 .graph_cache_key <- function(store, vpu) {

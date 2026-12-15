@@ -32,9 +32,8 @@ store_get_layer <- function(store, layer, ...) {
 
   .tbl <- UseMethod("store_get_layer")
 
-  # Postconditions: must be something the dplyr verbs + collect() understand.
-  # dbplyr tbls inherit "tbl"; arrow datasets/queries are ArrowObjects (NOT
-  # "tbl") yet support the same lazy filter/collect contract, so accept both.
+  # Postconditions: something dplyr verbs and collect() work on. Arrow
+  # datasets don't inherit "tbl" but behave the same way.
   stopifnot(inherits(.tbl, "tbl") || inherits(.tbl, "ArrowObject"))
 
   .tbl

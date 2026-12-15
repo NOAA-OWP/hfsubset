@@ -2,7 +2,7 @@
 % Please edit documentation in R/subsetter.R
 \name{hfsubset}
 \alias{hfsubset}
-\title{Subset a NextGen hydrofabric from either a GPKG or layered hive-partitioned GeoParquets}
+\title{Subset a hydrofabric upstream of an origin}
 \usage{
 hfsubset(
   src,
@@ -24,9 +24,9 @@ hfsubset(
 )
 }
 \arguments{
-\item{src}{Path to a GeoPackage (.gpkg) OR the root directory of layered
-hive-partitioned GeoParquet (e.g., \if{html}{\out{<root>}}/\if{html}{\out{<layer>}}/v1/vpu=01/part-*.parquet).
-The store type (GeoPackage vs GeoParquet) is inferred from \code{src}.}
+\item{src}{A GeoPackage (\code{.gpkg}), the root directory of a GeoParquet
+fabric with one hive-partitioned directory per layer
+(\verb{<root>/<layer>/vpuid=01/part-0.parquet}), or an \verb{ls://} URI.}
 
 \item{id}{Origin \code{flowpath_id} (character).}
 
@@ -51,11 +51,11 @@ fabric lacks are skipped. Defaults to every layer of a NextGen fabric.}
 
 \item{verbose}{Logical. Emit progress messages. Default \code{FALSE}.}
 
-\item{check}{Logical. If \code{TRUE}, run \code{hfutils::hf_check_invariants("ngen", ...)} on the
-returned subset (warnings only, does not stop). Default \code{FALSE}.}
+\item{check}{Logical. Run \code{hfutils::hf_check_invariants("ngen", ...)} on
+the subset; problems are warnings. Default \code{FALSE}.}
 
-\item{cache}{Logical. Reuse an in-memory per-VPU network graph across
-calls (big win for batch subsetting). Default \code{TRUE}. See
+\item{cache}{Logical. When walking a non-GeoPackage store, keep each
+VPU's network graph in memory for later calls. Default \code{TRUE}. See
 \code{\link[=hfsubset_clear_cache]{hfsubset_clear_cache()}}.}
 
 \item{optimize}{Logical. When writing \code{outfile}, index and optimize the
@@ -72,12 +72,13 @@ draining to the point that flowpath drains to (its nexus, usually where a
 gage or POI sits), so other tributaries joining there are included.}
 }
 \value{
-A named list of tibbles/sf if \code{outfile} is missing; invisibly the list after writing otherwise.
+A named list of layers (\code{sf} for spatial ones). With \code{outfile},
+the same list, invisibly.
 }
 \description{
-Given a hydrofabric store and an origin identifier (by \code{flowpath_id},
-by a reference id (\code{comid}), by an \code{hl_reference} tag, a gage, or a point),
-select everything upstream of it and return/write the filtered layers.
+Selects everything upstream of an origin (a \code{flowpath_id}, reference id,
+\code{hl_reference}, gage or point) from a GeoPackage or GeoParquet hydrofabric,
+and returns or writes those layers.
 }
 \details{
 Fabrics with an upstream index (NWM v4 / OWP and NWE) are subset with

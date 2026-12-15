@@ -2,12 +2,13 @@
 % Please edit documentation in R/hfview.R
 \name{hfview}
 \alias{hfview}
-\title{View layers with mapview (robust to NULLs/mixed lists)}
+\title{View hydrofabric layers with mapview}
 \usage{
 hfview(x, quiet = FALSE, drop_empty = TRUE)
 }
 \arguments{
-\item{x}{List (possibly mixed, with NULLs) or path to a GeoPackage (.gpkg).}
+\item{x}{A list of layers, as returned by \code{\link[=hfsubset]{hfsubset()}} (non-\code{sf} elements
+and \code{NULL}s are skipped), or a path to a GeoPackage.}
 
 \item{quiet}{Logical; if TRUE, suppress messages when mapview isn't installed or no layers found.}
 
@@ -17,7 +18,7 @@ hfview(x, quiet = FALSE, drop_empty = TRUE)
 A mapview object (if any layers + mapview available) or NULL (invisibly).
 }
 \description{
-View layers with mapview (robust to NULLs/mixed lists)
+View hydrofabric layers with mapview
 }
 \examples{
 \dontrun{
