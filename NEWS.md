@@ -1,5 +1,14 @@
 # hfsubset (development version)
 
+* POIs are selected by flowpath. Their copy of the upstream index is stale
+  in the NWM v4 and NWE 1.0 deliveries, so selecting them by range missed
+  some and took others from outside the subset.
+* An `upstream_id` range is only used on layers where that column is indexed.
+  On the delivered fabrics, which index it on `flowpaths` only, large subsets
+  are many times faster (10k flowpaths: minutes to about 3 s).
+* Progress messages ("Origin", "Upstream", the store type) only print with
+  `verbose = TRUE`.
+* Needs R 4.1 and hfutils 0.4.5.
 * A reference fabric, which has no `network` layer, is walked along its
   flowpaths (`flowpath_id` -> `flowpath_toid`), so `hfsubset()` subsets a
   reference by `gage`, `hl_reference` or `id` again. A REAL `flowpath_id` on

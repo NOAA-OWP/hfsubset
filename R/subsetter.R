@@ -1,5 +1,5 @@
 .infer_store <- function(src) {
-  # Lynker Spatial Store
+  # ls://<version>/<domain>/<kind>
   if (startsWith(src, "ls://")) {
     groups <- regmatches(src, regexec("ls://(\\d\\.\\d)/(.*)/(.*)", src))[[1]]
     return(
@@ -158,7 +158,7 @@ hfsubset <- function(
   # Infer store if not provided
   store <- .infer_store(src)
   on.exit(store_close(store), add = TRUE)
-  cli::cli_alert_info("Inferred store type: {class(store)[1]}")
+  if (verbose) cli::cli_alert_info("Store: {class(store)[1]}")
 
   supplied <- c(!missing(id), !missing(comid), !missing(hl_reference),
     !missing(gage), !missing(xy))
@@ -220,7 +220,7 @@ hfsubset <- function(
     if (!"divide_id" %in% names(div) || nrow(div) == 0) {
       cli::cli_abort(c("!" = "No divide contains point ({.val {xy[1]}}, {.val {xy[2]}})."))
     }
-    cli::cli_alert_info("Point resolved to divide {div$divide_id[[1]]}")
+    if (verbose) cli::cli_alert_info("Point is in divide {div$divide_id[[1]]}")
     if ("flowpath_id" %in% names(div)) {
       origin$fp <- as.character(stats::na.omit(div$flowpath_id))
       rows <- .from_network(list(.p_in("flowpath_id", origin$fp)))
@@ -265,16 +265,18 @@ hfsubset <- function(
     } else {
       rep(NA_character_, length(roots))
     }
-    cli::cli_alert_info("Origin: {origin_fp_id} (VPU: {root_vpu[1]}); traversing the network")
+    if (verbose) cli::cli_alert_info("Origin: {origin_fp_id} (VPU {root_vpu[1]}); walking the network")
     vpu_sub <- do.call(rbind, lapply(seq_along(roots), function(i) {
       store_upstream_ids(store, roots[i], root_vpu[i], has_vpuid, cache = cache, layer = walk_layer)
     }))
     ctx <- .ctx_from_traversal(vpu_sub)
-  } else {
+  } else if (verbose) {
     cli::cli_alert_info("Origin: {ctx$origin_fp %||% origin$fp[1]}; using the upstream index")
   }
 
-  cli::cli_alert_info("Upstream: {length(ctx$fp_ids)} flowpaths, {length(ctx$div_ids)} divides")
+  if (verbose) {
+    cli::cli_alert_info("Upstream: {length(ctx$fp_ids)} flowpaths, {length(ctx$div_ids)} divides")
+  }
 
   # ---- select requested layers ----------------------------------------------
   out <- list()
