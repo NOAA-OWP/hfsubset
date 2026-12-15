@@ -337,7 +337,9 @@ hfsubset <- function(
       }
       next
     }
-    preds <- layer_predicates(layer, store_layer_cols(store, layer), ctx)
+    preds <- layer_predicates(layer, store_layer_cols(store, layer), ctx,
+      range_ok = store_range_ok(store, layer)
+    )
     out[[layer]] <- store_select(store, layer, preds)
     wheres[[layer]] <- .where_sql(preds)
     rowids[layer] <- list(attr(out[[layer]], "rowid"))

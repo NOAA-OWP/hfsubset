@@ -127,6 +127,39 @@ store_select.ogr_store <- function(store, layer, preds, cols = NULL, geometry = 
 
 # ---- index detection ---------------------------------------------------------
 
+#' Can a layer be selected by an `upstream_id` range without a full scan?
+#'
+#' In a GeoPackage, only if `upstream_id` is indexed. A range OR-ed with an id
+#' list on an unindexed column makes SQLite read the whole table, geometry
+#' included; the delivered fabrics index it on `flowpaths` only. Other stores
+#' always say yes (Parquet prunes row groups by range).
+#'
+#' @param store A store object.
+#' @param layer Layer name.
+#' @returns Logical.
+#' @keywords internal
+store_range_ok <- function(store, layer) {
+  UseMethod("store_range_ok")
+}
+
+#' @keywords internal
+store_range_ok.default <- function(store, layer) TRUE
+
+#' @keywords internal
+store_range_ok.ogr_store <- function(store, layer) {
+  key <- paste0("range_ok:", layer)
+  if (!is.null(store$env$cols[[key]])) {
+    return(store$env$cols[[key]])
+  }
+  lead <- tryCatch(DBI::dbGetQuery(.ogr_con(store), sprintf(
+    "SELECT ii.name FROM pragma_index_list('%s') il, pragma_index_info(il.name) ii WHERE ii.seqno = 0",
+    gsub("'", "''", layer)
+  ))$name, error = function(e) character())
+  ok <- "upstream_id" %in% lead
+  store$env$cols[[key]] <- ok
+  ok
+}
+
 .has_index <- function(store, layer) {
   store_has_layer(store, layer) &&
     all(c("upstream_id", "num_upstreams") %in% store_layer_cols(store, layer))
@@ -285,7 +318,7 @@ outlet_roots <- function(store, fp) {
       cols = c("flowline_id", "upstream_id", "num_upstreams"), geometry = FALSE
     )
     ctx$grain <- .flowline_grain(own, u, k)
-    ctx$fl_preds <- if (identical(ctx$grain, "flowline")) {
+    ctx$fl_preds <- if (identical(ctx$grain, "flowline") && store_range_ok(store, "flowlines")) {
       o <- own[which.max(own$num_upstreams), , drop = FALSE]
       # Also take the flowlines of every upstream flowpath, so an
       # unconnected flowline seam can't drop reaches.
@@ -294,8 +327,9 @@ outlet_roots <- function(store, fp) {
         .p_in("flowpath_id", fps$flowpath_id)
       )
     } else {
-      # A copied flowpath index: select by flowpath, since older per-VPU
-      # files can have flowlines with a stale copy.
+      # By flowpath: a copied flowpath index can be stale in older per-VPU
+      # files, and an unindexed flowline range would scan the whole layer.
+      # The flowpath ids select the same flowlines on a consistent fabric.
       list(.p_in("flowpath_id", fps$flowpath_id))
     }
   } else {
@@ -379,17 +413,20 @@ outlet_roots <- function(store, fp) {
 #' Predicates that select a layer's rows
 #'
 #' Uses a range where the layer has the matching index (`flowpaths`,
-#' `divides`, `pois`, and flowline-indexed layers); otherwise the id sets.
+#' `divides`, and flowline-indexed layers); otherwise the id sets. POIs are
+#' selected by flowpath: their copy of the index is stale in the NWM v4 and
+#' NWE 1.0 deliveries.
 #'
 #' @param layer Layer name.
 #' @param cols  The layer's column names.
 #' @param ctx   Output of [subset_by_index()].
+#' @param range_ok Use the range at all; see [store_range_ok()].
 #' @returns A list of predicates (OR-ed), possibly empty.
 #' @keywords internal
-layer_predicates <- function(layer, cols, ctx) {
+layer_predicates <- function(layer, cols, ctx, range_ok = TRUE) {
   has <- function(x) x %in% cols
   ranged <- function() {
-    if (length(ctx$fp_range) && has("upstream_id")) {
+    if (isTRUE(range_ok) && length(ctx$fp_range) && has("upstream_id")) {
       lapply(ctx$fp_range, function(r) .p_range(r[1], r[2]))
     }
   }
@@ -404,7 +441,7 @@ layer_predicates <- function(layer, cols, ctx) {
     nexus = list(if (has("nexus_id")) .p_in("nexus_id", ctx$nex_ids)),
     divides = c(ranged() %||% list(by_div()), list(by_fp())),
     `divide-attributes` = list(by_div(), by_fp()),
-    pois = c(ranged() %||% list(by_poi()), list(by_fp())),
+    pois = ,
     hydrolocations = ,
     events = list(by_fp(), by_poi()),
     network = list(by_fl(), by_fp()),

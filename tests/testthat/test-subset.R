@@ -198,3 +198,24 @@ test_that("a reference fabric (no network layer) is walked along flowpath_toid",
   run(g, gage = "01234567", outfile = out)
   expect_equal(sort(as.character(sf::st_read(out, "flowpaths", quiet = TRUE)$flowpath_id)), want)
 })
+
+test_that("an indexed upstream_id gives the same subset as the id lists", {
+  for (style in c("nwe", "owp")) {
+    g <- .fabric(style)
+    a <- run(g, id = "fp-3", terminus = "outlet")
+    con <- DBI::dbConnect(RSQLite::SQLite(), g)
+    for (l in c("flowpaths", "flowlines", "divides", "network", "pois")) {
+      DBI::dbExecute(con, sprintf('CREATE INDEX "ix_%s_u" ON "%s"(upstream_id)', l, l))
+    }
+    DBI::dbDisconnect(con)
+    s <- hfsubset:::ogr_store(g)
+    expect_true(hfsubset:::store_range_ok(s, "flowlines"), label = style)
+    hfsubset:::store_close(s)
+    b <- run(g, id = "fp-3", terminus = "outlet")
+    for (l in c("flowpaths", "flowlines", "divides", "nexus", "network", "pois")) {
+      k <- c(flowpaths = "flowpath_id", flowlines = "flowline_id", divides = "divide_id",
+        nexus = "nexus_id", network = "flowline_id", pois = "poi_id")[[l]]
+      expect_equal(.ids(b, l, k), .ids(a, l, k), label = paste(style, l))
+    }
+  }
+})

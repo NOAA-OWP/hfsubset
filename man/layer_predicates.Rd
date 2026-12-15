@@ -4,7 +4,7 @@
 \alias{layer_predicates}
 \title{Predicates that select a layer's rows}
 \usage{
-layer_predicates(layer, cols, ctx)
+layer_predicates(layer, cols, ctx, range_ok = TRUE)
 }
 \arguments{
 \item{layer}{Layer name.}
@@ -12,12 +12,16 @@ layer_predicates(layer, cols, ctx)
 \item{cols}{The layer's column names.}
 
 \item{ctx}{Output of \code{\link[=subset_by_index]{subset_by_index()}}.}
+
+\item{range_ok}{Use the range at all; see \code{\link[=store_range_ok]{store_range_ok()}}.}
 }
 \value{
 A list of predicates (OR-ed), possibly empty.
 }
 \description{
 Uses a range where the layer has the matching index (\code{flowpaths},
-\code{divides}, \code{pois}, and flowline-indexed layers); otherwise the id sets.
+\code{divides}, and flowline-indexed layers); otherwise the id sets. POIs are
+selected by flowpath: their copy of the index is stale in the NWM v4 and
+NWE 1.0 deliveries.
 }
 \keyword{internal}
