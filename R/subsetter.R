@@ -29,51 +29,6 @@
   ))
 }
 
-st_exists <- function(src, layer, store = c("gpkg", "geoparquet")) {
-  store <- match.arg(store)
-  if (store == "gpkg") {
-    layers <- try(sf::st_layers(src)$name, silent = TRUE)
-    if (inherits(layers, "try-error")) {
-      return(FALSE)
-    }
-    return(layer %in% layers)
-  } else {
-    # geoparquet: try opening dataset metadata under <src>/<layer>
-    if (startsWith(src, "https://")) {
-      p <- paste0(
-        src,
-        ifelse(!endsWith(src, "/"), "/", ""),
-        layer
-      )
-    } else {
-      p <- file.path(src, layer)
-    }
-
-    ok <- try(
-      {
-        ds <- arrow::open_dataset(p)
-        invisible(ds$schema$names) # touch metadata
-        TRUE
-      },
-      silent = TRUE
-    )
-    isTRUE(ok)
-  }
-}
-
-# Back-compat with your original name/signature (gpkg only)
-st_exists_legacy <- function(gpkg, layer) st_exists(gpkg, layer, "gpkg")
-
-# Return a dplyr tbl for the requested layer
-.as_tbl <- function(src, layer, store = c("gpkg", "geoparquet")) {
-  store <- match.arg(store)
-  if (store == "gpkg") {
-    hfutils::as_ogr(src, layer) # your existing lazy OGR reader
-  } else {
-    arrow::open_dataset(file.path(src, layer))
-  }
-}
-
 # Convert to sf if there is a recognizable geometry column (WKB preferred, fall back to WKT)
 .to_sf_if_geom <- function(df, crs = NULL) {
   if (inherits(df, "sf")) {
@@ -101,11 +56,6 @@ st_exists_legacy <- function(gpkg, layer) st_exists(gpkg, layer, "gpkg")
     return(sf::st_as_sf(df, wkt = "wkt", crs = crs))
   }
   df
-}
-
-# Avoid RHS {} in base pipes: string-safe column filter
-.filter_by <- function(tbl, col, vals) {
-  dplyr::filter(tbl, .data[[col]] %in% vals)
 }
 
 # ---- main ------------------------------------------------------------------
